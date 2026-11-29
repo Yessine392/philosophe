@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { History, Menu, X } from "lucide-react";
 import { rankOf, useProgress, xpOf } from "@/lib/progress";
+import { useHistory } from "@/lib/history";
 
 const links = [
   { href: "/parcours", label: "Parcours" },
@@ -32,6 +33,7 @@ export function Nav() {
   const progress = useProgress();
   const xp = xpOf(progress);
   const rank = rankOf(xp);
+  const sessions = useHistory().length;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -69,6 +71,21 @@ export function Nav() {
         </ul>
         <div className="flex items-center gap-2">
           <Link
+            href="/historique"
+            className={`relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-white/10 ${
+              pathname.startsWith("/historique") ? "bg-white/10 text-white" : "text-white/60 hover:text-white"
+            }`}
+            title="Mes échanges"
+            aria-label="Mes échanges"
+          >
+            <History size={19} />
+            {sessions > 0 && (
+              <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold-300 px-1 text-[9px] font-semibold text-ink-950">
+                {sessions > 99 ? "99+" : sessions}
+              </span>
+            )}
+          </Link>
+          <Link
             href="/carnet"
             className="group flex items-center gap-2 rounded-full border border-gold-300/25 bg-gold-300/5 py-1.5 pr-3.5 pl-1.5 text-sm text-gold-200 transition hover:border-gold-300/60"
             title={`${xp} points de sagesse`}
@@ -104,7 +121,7 @@ export function Nav() {
       </nav>
       {open && (
         <div className="glass absolute inset-x-3 top-[4.6rem] rounded-3xl p-3 md:hidden">
-          {[...links, { href: "/carnet", label: "Mon carnet" }].map((l) => (
+          {[...links, { href: "/historique", label: "Mes échanges" }, { href: "/carnet", label: "Mon carnet" }].map((l) => (
             <Link
               key={l.href}
               href={l.href}

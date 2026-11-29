@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { Cercle } from "@/components/Cercle";
@@ -18,7 +19,9 @@ export default function Page() {
         Écris une phrase, puis laisse jusqu&apos;à cinq philosophes y répondre, chacun dans sa voix et dans le tableau de son
         époque. Tire-les au sort ou choisis-les.
       </PageHeader>
-      <Cercle />
+      <Suspense fallback={<div className="min-h-[40rem]" />}>
+        <Cercle />
+      </Suspense>
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Bookmark, BookmarkCheck, Check, Search, Shuffle, Sparkles, Square, Users, X } from "lucide-react";
@@ -12,6 +13,8 @@ import { addNote, recordMessage } from "@/lib/progress";
 import { Avatar } from "./Avatar";
 import { Markdown } from "./Markdown";
 import { Tableau } from "./Tableau";
+import { RecentSessions } from "./RecentSessions";
+import { getSession, newId, queryParam, saveSession } from "@/lib/history";
 
 const MAX = 5;
 const CONCURRENCY = 2;
@@ -49,20 +52,30 @@ type Voice = { slug: string; raw: string; status: "attente" | "parle" | "fini" |
 const noop = () => () => {};
 
 export function Cercle() {
+  const params = useSearchParams();
   const isClient = useSyncExternalStore(noop, () => true, () => false);
   if (!isClient) return <div className="min-h-[40rem]" />;
-  return <CercleInner />;
+  return <CercleInner key={params.get("session") ?? "nouveau"} />;
 }
 
 function CercleInner() {
-  const [sentence, setSentence] = useState("");
+  const [restored] = useState(() => {
+    const s = getSession(queryParam("session"));
+    return s?.kind === "cercle" ? s : undefined;
+  });
+  const sessionRef = useRef(restored?.id ?? "");
+  const [sentence, setSentence] = useState(restored?.asked ?? "");
   const [mode, setMode] = useState<"hasard" | "choix">("hasard");
   const [count, setCount] = useState(3);
   const [drawn, setDrawn] = useState<string[]>(() => draw(3));
   const [chosen, setChosen] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [asked, setAsked] = useState("");
-  const [voices, setVoices] = useState<Voice[]>([]);
+  const [asked, setAsked] = useState(restored?.asked ?? "");
+  const [voices, setVoices] = useState<Voice[]>(
+    () => restored?.voices.map((v) => ({ slug: v.slug, raw: v.raw, status: v.raw ? "fini" : "erreur", error: v.raw ? undefined : "Pas de réponse enregistrée." })) ?? [],
+  );
+  const voicesRef = useRef(voices);
+  voicesRef.current = voices;
   const [kept, setKept] = useState<Set<string>>(new Set());
   const [running, setRunning] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -85,6 +98,12 @@ function CercleInner() {
     setCount(n);
     setDrawn(draw(n));
   };
+
+  /** Enregistre le cercle dans l'historique à chaque voix terminée. */
+  function record(text: string, slug: string, raw: string) {
+    const voicesNow = voicesRef.current.map((v) => ({ slug: v.slug, raw: v.slug === slug ? raw : v.raw }));
+    saveSession({ id: sessionRef.current, kind: "cercle", updatedAt: Date.now(), asked: text, voices: voicesNow });
+  }
 
   async function ask(slug: string, text: string, others: string[], signal: AbortSignal) {
     setVoice(slug, { status: "parle" });
@@ -110,6 +129,7 @@ function CercleInner() {
         setVoice(slug, { raw: acc });
       }
       setVoice(slug, { status: "fini" });
+      record(text, slug, acc);
     } catch (e) {
       if ((e as Error).name === "AbortError") setVoice(slug, { status: "fini" });
       else setVoice(slug, { status: "erreur", error: (e as Error).message });
@@ -124,6 +144,7 @@ function CercleInner() {
     const controller = new AbortController();
     abortRef.current = controller;
     setAsked(t);
+    sessionRef.current = newId();
     setKept(new Set());
     setVoices(slugs.map((slug) => ({ slug, raw: "", status: "attente" })));
     setRunning(true);
@@ -151,6 +172,7 @@ function CercleInner() {
     <div className="mx-auto max-w-6xl px-4 pb-32 sm:px-6">
       {/* La phrase */}
       <div className="mx-auto max-w-3xl">
+        <RecentSessions kind="cercle" exclude={asked ? sessionRef.current : undefined} />
         <form
           onSubmit={(e) => {
             e.preventDefault();

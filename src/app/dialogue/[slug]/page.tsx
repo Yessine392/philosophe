@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Chat } from "@/components/Chat";
@@ -17,5 +18,7 @@ export default async function Page(props: PageProps<"/dialogue/[slug]">) {
   const { slug } = await props.params;
   const p = getPhilosopher(slug);
   if (!p) notFound();
-  return <Chat philosopher={p} />;
+  return <Suspense fallback={<div className="min-h-[100svh]" />}>
+      <Chat philosopher={p} />
+    </Suspense>;
 }

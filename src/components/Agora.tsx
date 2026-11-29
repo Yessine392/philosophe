@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowUp, ChevronDown, Pause, Play, ScrollText, Shuffle, Swords } from "lucide-react";
@@ -10,6 +10,8 @@ import type { Philosopher } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { Markdown } from "./Markdown";
 import { recordDebate } from "@/lib/progress";
+import { getSession, newId, saveSession, type AgoraSession } from "@/lib/history";
+import { RecentSessions } from "./RecentSessions";
 
 type Entry = { speaker: string; text: string };
 
@@ -105,19 +107,31 @@ function Picker({
   );
 }
 
+const noop = () => () => {};
+
+/** Les débats se reprennent depuis l'historique du navigateur : rendu côté client uniquement. */
 export function Agora() {
   const params = useSearchParams();
-  const initialA = params.get("a") ?? undefined;
-  const initialB = params.get("b") ?? undefined;
+  const isClient = useSyncExternalStore(noop, () => true, () => false);
+  if (!isClient) return <div className="min-h-96" />;
+  const found = getSession(params.get("session"));
+  const restored = found?.kind === "agora" ? found : undefined;
+  return <AgoraInner key={restored?.id ?? "nouveau"} restored={restored} initialA={params.get("a") ?? undefined} initialB={params.get("b") ?? undefined} />;
+}
+
+function AgoraInner({ restored, initialA: qa, initialB: qb }: { restored?: AgoraSession; initialA?: string; initialB?: string }) {
+  const initialA = restored?.a ?? qa;
+  const initialB = restored?.b ?? qb;
   const [aSlug, setA] = useState(initialA && philosopherBySlug[initialA] ? initialA : "kant");
   const [bSlug, setB] = useState(
     initialB && philosopherBySlug[initialB] && initialB !== aSlug ? initialB : aSlug === "nietzsche" ? "kant" : "nietzsche",
   );
   const a = philosopherBySlug[aSlug];
   const b = philosopherBySlug[bSlug];
-  const [topic, setTopic] = useState(suggestions[2]);
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [synthesis, setSynthesis] = useState("");
+  const [topic, setTopic] = useState(restored?.topic ?? suggestions[2]);
+  const [entries, setEntries] = useState<Entry[]>(restored?.entries ?? []);
+  const [synthesis, setSynthesis] = useState(restored?.synthesis ?? "");
+  const [sessionId, setSessionId] = useState(restored?.id ?? newId());
   const [speaking, setSpeaking] = useState<string | null>(null);
   // Nombre de tours de parole jusqu'auquel la lecture automatique continue.
   const [autoUntil, setAutoUntil] = useState(0);
@@ -182,6 +196,13 @@ export function Agora() {
     }
   }
 
+  // Chaque débat est enregistré dans l'historique dès qu'une prise de parole se termine.
+  useEffect(() => {
+    if (speaking || !entries.some((e) => e.text)) return;
+    saveSession({ id: sessionId, kind: "agora", updatedAt: Date.now(), a: aSlug, b: bSlug, topic, entries, synthesis });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speaking, entries, synthesis, sessionId]);
+
   // Lecture automatique : enchaîne les tours.
   useEffect(() => {
     if (!autoActive || speaking) return;
@@ -214,6 +235,7 @@ export function Agora() {
   }
 
   function reset() {
+    setSessionId(newId());
     setEntries([]);
     setSynthesis("");
     setAutoUntil(0);
@@ -229,6 +251,7 @@ export function Agora() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6">
+      {!started && <RecentSessions kind="agora" />}
       {!started ? (
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass rounded-[2rem] p-6 sm:p-10">
           <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto_1fr]">

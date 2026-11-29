@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, BookOpen, ChevronDown, RotateCcw, Square, X } from "lucide-react";
@@ -10,6 +11,7 @@ import { Markdown } from "./Markdown";
 import { addNote, recordMessage } from "@/lib/progress";
 import { motifs as motifLabels, paintingsFor, parseScene, sceneOf, type Motif, type Painting } from "@/data/tableaux";
 import { Tableau } from "./Tableau";
+import { getSession, getSessions, newId, queryParam, saveSession, type DialogueSession } from "@/lib/history";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 const roman = (n: number) => ROMAN[n] ?? String(n);
@@ -32,31 +34,49 @@ type Station = {
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-const storageKey = (slug: string) => `philosophe:chat:${slug}`;
-
-function loadHistory(slug: string): Msg[] {
-  try {
-    const raw = localStorage.getItem(storageKey(slug));
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
 const noop = () => () => {};
 
 /** L'historique vit dans le navigateur : on n'affiche le dialogue qu'une fois côté client. */
 export function Chat(props: { philosopher: Philosopher }) {
+  useSearchParams(); // se remet à jour quand on reprend un autre voyage
   const isClient = useSyncExternalStore(noop, () => true, () => false);
   if (!isClient) return <div className="min-h-[100svh]" />;
-  const w = window as Window & { __philoSearch?: string };
-  const q = new URLSearchParams(w.__philoSearch ?? window.location.search).get("q");
-  return <ChatInner key={props.philosopher.slug} {...props} initialQuestion={q ? q.slice(0, 600) : undefined} />;
+  const slug = props.philosopher.slug;
+  const q = queryParam("q");
+  const asked = getSession(queryParam("session"));
+  // Une question venue d'ailleurs ouvre un nouveau voyage ; sinon on reprend le dernier.
+  const session =
+    asked?.kind === "dialogue" && asked.slug === slug
+      ? asked
+      : q
+        ? undefined
+        : (getSessions().find((s) => s.kind === "dialogue" && s.slug === slug) as DialogueSession | undefined);
+  const id = session?.id ?? newId();
+  return (
+    <ChatInner
+      key={`${slug}-${id}`}
+      {...props}
+      sessionId={id}
+      initialMessages={session?.messages ?? []}
+      initialQuestion={q ? q.slice(0, 600) : undefined}
+    />
+  );
 }
 
-function ChatInner({ philosopher, initialQuestion }: { philosopher: Philosopher; initialQuestion?: string }) {
+function ChatInner({
+  philosopher,
+  sessionId: initialId,
+  initialMessages,
+  initialQuestion,
+}: {
+  philosopher: Philosopher;
+  sessionId: string;
+  initialMessages: Msg[];
+  initialQuestion?: string;
+}) {
   const p = philosopher;
-  const [messages, setMessages] = useState<Msg[]>(() => loadHistory(p.slug));
+  const [sessionId, setSessionId] = useState(initialId);
+  const [messages, setMessages] = useState<Msg[]>(initialMessages);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,14 +106,11 @@ function ChatInner({ philosopher, initialQuestion }: { philosopher: Philosopher;
     if (nearBottom) bottomRef.current?.scrollIntoView({ block: "end" });
   }, [messages, streaming]);
 
+  // Chaque voyage est enregistré dans l'historique, pour être repris plus tard.
   useEffect(() => {
-    if (streaming) return;
-    try {
-      localStorage.setItem(storageKey(p.slug), JSON.stringify(messages.slice(-60)));
-    } catch {
-      /* ignore */
-    }
-  }, [messages, streaming, p.slug]);
+    if (streaming || !messages.length) return;
+    saveSession({ id: sessionId, kind: "dialogue", updatedAt: Date.now(), slug: p.slug, messages: messages.slice(-60) });
+  }, [messages, streaming, p.slug, sessionId]);
 
   const send = useCallback(
     async (text: string, history?: Msg[]) => {
@@ -154,7 +171,7 @@ function ChatInner({ philosopher, initialQuestion }: { philosopher: Philosopher;
     if (!initialQuestion || started.current) return;
     const t = setTimeout(() => {
       started.current = true;
-      send(initialQuestion, loadHistory(p.slug));
+      send(initialQuestion, initialMessages);
       const w = window as Window & { __philoSearch?: string };
       if (w.__philoSearch !== undefined) w.__philoSearch = "";
       else window.history.replaceState(null, "", `/dialogue/${p.slug}`);
@@ -175,9 +192,8 @@ function ChatInner({ philosopher, initialQuestion }: { philosopher: Philosopher;
     setMessages([]);
     setSaved(new Set());
     setError(null);
-    try {
-      localStorage.removeItem(storageKey(p.slug));
-    } catch {}
+    // L'ancien voyage reste dans « Mes échanges ».
+    setSessionId(newId());
   };
 
   const save = (i: number) => {

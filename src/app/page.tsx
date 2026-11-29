@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, MessageCircle, Swords } from "lucide-react";
 import { Orbit } from "@/components/Orbit";
 import { DailyThought } from "@/components/DailyThought";
+import { ResumeLast } from "@/components/RecentSessions";
 import { Reveal } from "@/components/Reveal";
 import { Avatar } from "@/components/Avatar";
 import { philosophers, philosopherBySlug } from "@/data/philosophers";
@@ -89,6 +90,8 @@ export default function Home() {
           </Reveal>
         </div>
       </section>
+
+      <ResumeLast />
 
       {/* PILIERS */}
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
