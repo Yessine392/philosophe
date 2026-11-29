@@ -1,5 +1,5 @@
 import { getPhilosopher } from "@/data/philosophers";
-import { dialogueSystemPrompt } from "@/lib/persona";
+import { circleSystemPrompt, dialogueSystemPrompt } from "@/lib/persona";
 import { hasCredentials, missingKeyResponse, sanitizeHistory, streamText } from "@/lib/claude";
 
 export async function POST(request: Request) {
@@ -14,5 +14,11 @@ export async function POST(request: Request) {
   }
   if (!hasCredentials()) return missingKeyResponse();
 
+  if (body.mode === "cercle") {
+    const others = Array.isArray(body.others)
+      ? body.others.map((s: unknown) => getPhilosopher(String(s))?.name).filter(Boolean).slice(0, 4)
+      : [];
+    return streamText({ system: circleSystemPrompt(philosopher, others), messages: messages.slice(-1), maxTokens: 2048 });
+  }
   return streamText({ system: dialogueSystemPrompt(philosopher), messages });
 }

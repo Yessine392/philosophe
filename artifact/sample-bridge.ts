@@ -1,6 +1,6 @@
 /** Remplace les routes /api/* par le Claude du visiteur (capacité « sample » de l'Artifact). */
 import { getPhilosopher } from "@/data/philosophers";
-import { agoraSystemPrompt, dialogueSystemPrompt, synthesisSystemPrompt } from "@/lib/persona";
+import { agoraSystemPrompt, circleSystemPrompt, dialogueSystemPrompt, synthesisSystemPrompt } from "@/lib/persona";
 
 type Turn = { role: "user" | "assistant"; content: string };
 type SampleFn = (
@@ -94,6 +94,12 @@ async function dialogue(body: Record<string, unknown>, signal?: AbortSignal | nu
   if (!p) return json(404, "Philosophe inconnu.");
   const messages = sanitize(body.messages);
   if (!messages.length || messages[messages.length - 1].role !== "user") return json(400, "Aucune question à poser.");
+  if (body.mode === "cercle") {
+    const others = Array.isArray(body.others)
+      ? (body.others as unknown[]).map((s) => getPhilosopher(String(s))?.name).filter((n): n is string => !!n).slice(0, 4)
+      : [];
+    return streamFrom(withSystem(circleSystemPrompt(p, others), messages.slice(-1)), signal);
+  }
   return streamFrom(withSystem(dialogueSystemPrompt(p), messages), signal);
 }
 

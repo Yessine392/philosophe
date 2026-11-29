@@ -9,6 +9,7 @@ import { rankOf, useProgress, xpOf } from "@/lib/progress";
 const links = [
   { href: "/parcours", label: "Parcours" },
   { href: "/philosophes", label: "Philosophes" },
+  { href: "/cercle", label: "Cercle" },
   { href: "/agora", label: "Agora" },
   { href: "/concepts", label: "Concepts" },
   { href: "/frise", label: "Frise" },

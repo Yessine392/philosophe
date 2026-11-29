@@ -53,6 +53,20 @@ ${COMMON_RULES}
 ${SCENE_RULE}`;
 }
 
+/** Le Cercle : plusieurs philosophes réagissent à la même phrase, chacun brièvement. */
+export function circleSystemPrompt(p: Philosopher, others: string[]): string {
+  const company = others.length
+    ? `Autour de toi, d'autres penseurs répondent à la même phrase : ${others.join(", ")}. Tu ne connais pas leurs réponses ; ne parle qu'en ton nom.`
+    : "";
+  return `${dialogueSystemPrompt(p)}
+
+# Le Cercle
+Tu fais partie d'un cercle où plusieurs philosophes de siècles différents réagissent à la même phrase écrite par l'élève. ${company}
+- Sois bref : 60 à 120 mots, un seul paragraphe ou deux très courts.
+- Réagis à la phrase telle qu'elle est écrite, avec ce qui fait le cœur de ta pensée : ton concept, ton geste, ton image la plus propre.
+- Termine par une question courte qui pousse l'élève plus loin.`;
+}
+
 export function agoraSystemPrompt(p: Philosopher, opponent: Philosopher, topic: string): string {
   return `Tu participes à l'Agora de « Philosophe » : un débat public, arbitré par un élève qui veut devenir philosophe.
 
