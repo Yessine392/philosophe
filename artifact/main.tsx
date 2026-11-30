@@ -15,6 +15,7 @@ import PhilosophePage from "@/app/philosophes/[slug]/page";
 import DialoguePage from "@/app/dialogue/[slug]/page";
 import AgoraPage from "@/app/agora/page";
 import CerclePage from "@/app/cercle/page";
+import LecturePage from "@/app/cercle/lecture/page";
 import HistoriquePage from "@/app/historique/page";
 import ConceptsPage from "@/app/concepts/page";
 import FrisePage from "@/app/frise/page";
@@ -34,6 +35,7 @@ const pages: Record<string, AnyPage> = {
   dialogue: DialoguePage,
   agora: AgoraPage,
   cercle: CerclePage,
+  lecture: LecturePage,
   historique: HistoriquePage,
   concepts: ConceptsPage,
   frise: FrisePage,

@@ -4,20 +4,42 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Bookmark, BookmarkCheck, Check, Search, Shuffle, Sparkles, Square, Users, X } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  BookOpenText,
+  Check,
+  Download,
+  Maximize2,
+  RotateCw,
+  Search,
+  Shuffle,
+  Sparkles,
+  Square,
+  Users,
+  X,
+} from "lucide-react";
 import type { Philosopher } from "@/lib/types";
 import { philosophers, philosopherBySlug } from "@/data/philosophers";
 import { eraById } from "@/data/eras";
 import { motifs as motifLabels, paintingsFor, parseScene, sceneOf } from "@/data/tableaux";
-import { addNote, recordMessage } from "@/lib/progress";
+import { addNote } from "@/lib/progress";
 import { Avatar } from "./Avatar";
 import { Markdown } from "./Markdown";
 import { Tableau } from "./Tableau";
 import { RecentSessions } from "./RecentSessions";
-import { getSession, newId, queryParam, saveSession } from "@/lib/history";
-
-const MAX = 5;
-const CONCURRENCY = 2;
+import { queryParam } from "@/lib/history";
+import {
+  completeCercle,
+  getCercleRun,
+  openCercle,
+  startCercle,
+  stopCercle,
+  useCercleRun,
+  type CercleVoice,
+} from "@/lib/cercleRun";
+import { downloadCercle } from "@/lib/download";
 
 const examples = [
   "Je ne sais pas si je suis libre.",
@@ -47,7 +69,10 @@ function draw(count: number): string[] {
   return picked.sort((a, b) => a.born - b.born).map((p) => p.slug);
 }
 
-type Voice = { slug: string; raw: string; status: "attente" | "parle" | "fini" | "erreur"; error?: string };
+type Voice = CercleVoice;
+
+const COUNTS = [1, 3, 5, 8, 12];
+const ALL = philosophers.length;
 
 const noop = () => () => {};
 
@@ -59,27 +84,27 @@ export function Cercle() {
 }
 
 function CercleInner() {
-  const [restored] = useState(() => {
-    const s = getSession(queryParam("session"));
-    return s?.kind === "cercle" ? s : undefined;
+  // Un cercle demandé par l'adresse est rechargé depuis l'historique ; sinon on garde celui en cours.
+  const [initial] = useState(() => {
+    const sid = queryParam("session");
+    return sid ? openCercle(sid) : getCercleRun();
   });
-  const sessionRef = useRef(restored?.id ?? "");
-  const [sentence, setSentence] = useState(restored?.asked ?? "");
+  const run = useCercleRun() ?? initial;
+  const [sentence, setSentence] = useState(initial?.asked ?? "");
   const [mode, setMode] = useState<"hasard" | "choix">("hasard");
   const [count, setCount] = useState(3);
   const [drawn, setDrawn] = useState<string[]>(() => draw(3));
   const [chosen, setChosen] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [asked, setAsked] = useState(restored?.asked ?? "");
-  const [voices, setVoices] = useState<Voice[]>(
-    () => restored?.voices.map((v) => ({ slug: v.slug, raw: v.raw, status: v.raw ? "fini" : "erreur", error: v.raw ? undefined : "Pas de réponse enregistrée." })) ?? [],
-  );
-  const voicesRef = useRef(voices);
-  voicesRef.current = voices;
   const [kept, setKept] = useState<Set<string>>(new Set());
-  const [running, setRunning] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  const voices = run?.voices ?? [];
+  const asked = run?.asked ?? "";
+  const running = !!run?.running;
+  const done = voices.filter((v) => v.status === "fini" && v.raw).length;
+  const missing = voices.length - done;
 
   const selection = mode === "hasard" ? drawn : chosen;
   const sorted = useMemo(() => [...philosophers].sort((a, b) => a.born - b.born), []);
@@ -88,77 +113,19 @@ function CercleInner() {
     return !q || p.name.toLowerCase().includes(q) || p.school.toLowerCase().includes(q) || eraById[p.era].name.toLowerCase().includes(q);
   });
 
-  const setVoice = (slug: string, patch: Partial<Voice>) =>
-    setVoices((vs) => vs.map((v) => (v.slug === slug ? { ...v, ...patch } : v)));
-
-  const toggle = (slug: string) =>
-    setChosen((c) => (c.includes(slug) ? c.filter((s) => s !== slug) : c.length >= MAX ? c : [...c, slug]));
+  const toggle = (slug: string) => setChosen((c) => (c.includes(slug) ? c.filter((s) => s !== slug) : [...c, slug]));
 
   const changeCount = (n: number) => {
     setCount(n);
-    setDrawn(draw(n));
+    setDrawn(n >= ALL ? sorted.map((p) => p.slug) : draw(n));
   };
 
-  /** Enregistre le cercle dans l'historique à chaque voix terminée. */
-  function record(text: string, slug: string, raw: string) {
-    const voicesNow = voicesRef.current.map((v) => ({ slug: v.slug, raw: v.slug === slug ? raw : v.raw }));
-    saveSession({ id: sessionRef.current, kind: "cercle", updatedAt: Date.now(), asked: text, voices: voicesNow });
-  }
-
-  async function ask(slug: string, text: string, others: string[], signal: AbortSignal) {
-    setVoice(slug, { status: "parle" });
-    recordMessage(slug);
-    try {
-      const res = await fetch("/api/dialogue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, mode: "cercle", others, messages: [{ role: "user", content: text }] }),
-        signal,
-      });
-      if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Ce philosophe garde le silence.");
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let acc = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        acc += decoder.decode(value, { stream: true });
-        setVoice(slug, { raw: acc });
-      }
-      setVoice(slug, { status: "fini" });
-      record(text, slug, acc);
-    } catch (e) {
-      if ((e as Error).name === "AbortError") setVoice(slug, { status: "fini" });
-      else setVoice(slug, { status: "erreur", error: (e as Error).message });
-    }
-  }
-
-  async function submit(text = sentence) {
+  function submit(text = sentence) {
     const t = text.trim().slice(0, 600);
     if (!t || running || !selection.length) return;
-    const slugs = [...selection];
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setAsked(t);
-    sessionRef.current = newId();
     setKept(new Set());
-    setVoices(slugs.map((slug) => ({ slug, raw: "", status: "attente" })));
-    setRunning(true);
+    startCercle(t, [...selection]);
     setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-
-    const queue = [...slugs];
-    const worker = async () => {
-      while (queue.length && !controller.signal.aborted) {
-        const slug = queue.shift()!;
-        await ask(slug, t, slugs.filter((s) => s !== slug), controller.signal);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, slugs.length) }, worker));
-    setRunning(false);
   }
 
   const keep = (v: Voice) => {
@@ -168,11 +135,19 @@ function CercleInner() {
     setKept(new Set(kept).add(v.slug));
   };
 
+  async function download() {
+    if (!run) return;
+    setSaving("…");
+    const ok = await downloadCercle(run.asked, run.voices);
+    setSaving(ok ? "Téléchargé" : "Téléchargement refusé");
+    setTimeout(() => setSaving(null), 2500);
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 pb-32 sm:px-6">
       {/* La phrase */}
       <div className="mx-auto max-w-3xl">
-        <RecentSessions kind="cercle" exclude={asked ? sessionRef.current : undefined} />
+        <RecentSessions kind="cercle" exclude={run?.id} />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -231,23 +206,33 @@ function CercleInner() {
             </div>
             {mode === "hasard" ? (
               <div className="flex items-center gap-2">
-                <span className="text-xs tracking-wider text-white/40 uppercase">Voix</span>
-                {[1, 2, 3, 4, 5].map((n) => (
+                <span className="hidden text-xs tracking-wider text-white/40 uppercase sm:inline">Voix</span>
+                {[...COUNTS, ALL].map((n) => (
                   <button
                     key={n}
                     onClick={() => changeCount(n)}
-                    className={`grid h-9 w-9 place-items-center rounded-full border font-display text-lg transition ${
+                    className={`grid h-9 min-w-9 place-items-center rounded-full border px-2 font-display text-lg transition ${
                       count === n ? "border-gold-300/70 bg-gold-300/15 text-gold-100" : "border-white/10 text-white/50 hover:border-white/30 hover:text-white"
                     }`}
                   >
-                    {n}
+                    {n === ALL ? <span className="font-sans text-xs">Tous</span> : n}
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-white/45">
-                <span className="font-display text-lg text-gold-200">{chosen.length}</span> / {MAX} choisis
-              </p>
+              <div className="flex items-center gap-3 text-sm text-white/45">
+                <span>
+                  <span className="font-display text-lg text-gold-200">{chosen.length}</span> choisi{chosen.length > 1 ? "s" : ""}
+                </span>
+                <button onClick={() => setChosen(sorted.map((p) => p.slug))} className="rounded-full border border-white/10 px-3 py-1 text-xs hover:border-gold-300/40 hover:text-gold-100">
+                  Tous les philosophes
+                </button>
+                {chosen.length > 0 && (
+                  <button onClick={() => setChosen([])} className="text-xs hover:text-white">
+                    Vider
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -260,7 +245,15 @@ function CercleInner() {
                 exit={{ opacity: 0, y: -8 }}
                 className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-4"
               >
-                {drawn.map((slug, i) => {
+                {drawn.length > 12 && (
+                  <div className="flex w-full flex-wrap justify-center gap-1.5">
+                    {drawn.map((slug) => (
+                      <Avatar key={slug} philosopher={philosopherBySlug[slug]} size={34} />
+                    ))}
+                    <p className="mt-2 w-full text-center text-sm text-white/50">Les {drawn.length} philosophes de l&apos;application répondront, des présocratiques à aujourd&apos;hui.</p>
+                  </div>
+                )}
+                {drawn.length <= 12 && drawn.map((slug, i) => {
                   const p = philosopherBySlug[slug];
                   return (
                     <motion.div
@@ -287,8 +280,9 @@ function CercleInner() {
             ) : (
               <motion.div key="choix" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mt-6">
                 <div className="flex min-h-12 flex-wrap items-center gap-2">
-                  {chosen.length === 0 && <p className="text-sm text-white/40">Choisis jusqu&apos;à cinq penseurs ci-dessous.</p>}
-                  {chosen.map((slug) => {
+                  {chosen.length === 0 && <p className="text-sm text-white/40">Choisis autant de penseurs que tu veux ci-dessous.</p>}
+                  {chosen.length > 12 && <AvatarStackWide slugs={chosen} />}
+                  {chosen.length <= 12 && chosen.map((slug) => {
                     const p = philosopherBySlug[slug];
                     return (
                       <button
@@ -313,12 +307,10 @@ function CercleInner() {
                 <div className="scrollbar-none mt-4 grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5 md:grid-cols-6">
                   {filtered.map((p) => {
                     const on = chosen.includes(p.slug);
-                    const full = !on && chosen.length >= MAX;
                     return (
                       <button
                         key={p.slug}
                         onClick={() => toggle(p.slug)}
-                        disabled={full}
                         className={`relative flex flex-col items-center rounded-2xl border px-1 py-3 text-center transition ${
                           on ? "border-gold-300/60 bg-gold-300/10" : "border-transparent hover:border-white/10 hover:bg-white/[0.04]"
                         } disabled:opacity-30`}
@@ -341,7 +333,7 @@ function CercleInner() {
           <div className="mt-8 flex justify-center">
             {running ? (
               <button
-                onClick={() => abortRef.current?.abort()}
+                onClick={() => stopCercle()}
                 className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-3.5 text-white transition hover:bg-white/20"
               >
                 <Square size={14} fill="currentColor" /> Interrompre le cercle
@@ -372,14 +364,43 @@ function CercleInner() {
             >
               «&nbsp;{asked}&nbsp;»
             </motion.p>
-            <div className="hairline mx-auto mt-8 mb-10 max-w-xs" />
+            <div className="mx-auto mt-8 mb-10 flex max-w-3xl flex-col items-center gap-4">
+              <div className="flex w-full max-w-md items-center gap-3 text-xs text-white/50">
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-gradient-to-r from-gold-300 to-gold-200 transition-all duration-700" style={{ width: `${(done / Math.max(1, voices.length)) * 100}%` }} />
+                </div>
+                <span>
+                  {done} / {voices.length} réponse{voices.length > 1 ? "s" : ""}
+                </span>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {done > 0 && run && (
+                  <Link
+                    href={`/cercle/lecture?session=${run.id}&voix=${voices.find((v) => v.status === "fini" && v.raw)?.slug ?? voices[0].slug}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-gold-300/40 px-4 py-2 text-sm text-gold-100 transition hover:bg-gold-300/10"
+                  >
+                    <BookOpenText size={15} /> Lire une à une
+                  </Link>
+                )}
+                {done > 0 && (
+                  <button onClick={download} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/75 transition hover:bg-white/5">
+                    <Download size={15} /> {saving ?? "Télécharger les réponses"}
+                  </button>
+                )}
+                {!running && missing > 0 && (
+                  <button onClick={() => completeCercle()} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/75 transition hover:bg-white/5">
+                    <RotateCw size={15} /> Faire répondre les {missing} manquant{missing > 1 ? "s" : ""}
+                  </button>
+                )}
+              </div>
+            </div>
             <div
               className={`grid gap-6 ${
                 voices.length === 1 ? "mx-auto max-w-2xl" : voices.length === 2 || voices.length === 4 ? "md:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-3"
               }`}
             >
               {voices.map((v, i) => (
-                <VoiceCard key={`${asked}-${v.slug}`} voice={v} index={i} asked={asked} kept={kept.has(v.slug)} onKeep={() => keep(v)} />
+                <VoiceCard key={`${run?.id}-${v.slug}`} voice={v} index={i} asked={asked} sessionId={run?.id ?? ""} kept={kept.has(v.slug)} onKeep={() => keep(v)} />
               ))}
             </div>
           </>
@@ -389,7 +410,31 @@ function CercleInner() {
   );
 }
 
-function VoiceCard({ voice, index, asked, kept, onKeep }: { voice: Voice; index: number; asked: string; kept: boolean; onKeep: () => void }) {
+function AvatarStackWide({ slugs }: { slugs: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {slugs.map((slug) => (
+        <Avatar key={slug} philosopher={philosopherBySlug[slug]} size={28} />
+      ))}
+    </div>
+  );
+}
+
+function VoiceCard({
+  voice,
+  index,
+  asked,
+  sessionId,
+  kept,
+  onKeep,
+}: {
+  voice: Voice;
+  index: number;
+  asked: string;
+  sessionId: string;
+  kept: boolean;
+  onKeep: () => void;
+}) {
   const p = philosopherBySlug[voice.slug];
   const painting = paintingsFor(p)[0];
   const live = voice.status === "parle";
@@ -398,7 +443,7 @@ function VoiceCard({ voice, index, asked, kept, onKeep }: { voice: Voice; index:
     <motion.article
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.12, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ delay: Math.min(index, 6) * 0.12, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
       className="flex flex-col overflow-hidden rounded-[1.75rem] border border-gold-300/15 bg-ink-900/80 shadow-2xl shadow-black/40"
     >
       <Tableau painting={painting} motifs={scene.motifs} seed={index + 3} className="aspect-[16/9] w-full shrink-0">
@@ -439,6 +484,12 @@ function VoiceCard({ voice, index, asked, kept, onKeep }: { voice: Voice; index:
               </span>
             ))}
             <span className="flex-1" />
+            <Link
+              href={`/cercle/lecture?session=${sessionId}&voix=${p.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-white/45 transition hover:bg-white/5 hover:text-gold-200"
+            >
+              <Maximize2 size={13} /> Ouvrir
+            </Link>
             <button onClick={onKeep} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-white/45 transition hover:bg-white/5 hover:text-gold-200">
               {kept ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
               {kept ? "Gardé" : "Garder"}

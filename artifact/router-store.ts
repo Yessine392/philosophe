@@ -1,7 +1,8 @@
 /** Routage par ancre (#nom) pour la version Artifact : pas de chemins, pas de paramètres d'URL. */
 type W = Window & { __philoSearch?: string };
 const w = window as W;
-w.__philoSearch = w.__philoSearch ?? "";
+const stateSearch = () => (history.state as { philoSearch?: string } | null)?.philoSearch ?? "";
+w.__philoSearch = w.__philoSearch ?? stateSearch();
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -9,13 +10,19 @@ const emit = () => {
   version++;
   listeners.forEach((l) => l());
 };
-window.addEventListener("hashchange", () => {
-  // Une navigation par l'historique du navigateur perd les paramètres.
-  if (!navigating) w.__philoSearch = "";
-  navigating = false;
-  emit();
-});
-let navigating = false;
+// Retour / avance du navigateur : chaque entrée garde ses paramètres dans history.state.
+let pending = false;
+const restore = () => {
+  if (pending) return;
+  pending = true;
+  setTimeout(() => {
+    pending = false;
+    w.__philoSearch = stateSearch();
+    emit();
+  }, 0);
+};
+window.addEventListener("popstate", restore);
+window.addEventListener("hashchange", restore);
 
 export function subscribe(l: () => void) {
   listeners.add(l);
@@ -36,6 +43,7 @@ export function toHash(href: string): { hash: string; search: string } {
   } else if (seg[0] === "philosophes") hash = seg[1] ? `philosophe-${seg[1]}` : "philosophes";
   else if (seg[0] === "dialogue" && seg[1]) hash = `dialogue-${seg[1]}`;
   else if (seg[0] === "concepts") hash = frag ? `concept-${frag}` : "concepts";
+  else if (seg[0] === "cercle" && seg[1] === "lecture") hash = "lecture";
   else if (seg[0]) hash = seg[0];
   else if (!path && frag) hash = frag;
   return { hash, search: query ? `?${query}` : "" };
@@ -56,17 +64,14 @@ export function currentRoute(): Route {
   if ((v = m("dialogue-"))) return { name: "dialogue", params: { slug: v }, pathname: `/dialogue/${v}` };
   if (m("concept-") !== null) return { name: "concepts", params: {}, pathname: "/concepts" };
   if (h === "accueil") return { name: "accueil", params: {}, pathname: "/" };
+  if (h === "lecture") return { name: "lecture", params: {}, pathname: "/cercle/lecture" };
   return { name: h, params: {}, pathname: `/${h}` };
 }
 
 export function navigate(href: string) {
   const { hash, search } = toHash(href);
   w.__philoSearch = search;
-  if (window.location.hash.slice(1) === hash) {
-    emit();
-  } else {
-    navigating = true;
-    window.location.hash = hash;
-  }
+  history.pushState({ philoSearch: search }, "", `#${hash}`);
+  emit();
   window.scrollTo({ top: 0 });
 }

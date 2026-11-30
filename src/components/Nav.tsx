@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { History, Menu, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, Menu, X } from "lucide-react";
 import { rankOf, useProgress, xpOf } from "@/lib/progress";
 import { useHistory } from "@/lib/history";
 
@@ -23,7 +23,7 @@ export function Logo() {
         Φ
         <span className="absolute inset-0 rounded-full bg-gold-300/20 opacity-0 blur-md transition group-hover:opacity-100" />
       </span>
-      <span className="font-display text-xl tracking-tight text-white">Philosophe</span>
+      <span className="font-display text-xl tracking-tight text-white max-[420px]:hidden">Philosophe</span>
     </Link>
   );
 }
@@ -69,7 +69,25 @@ export function Nav() {
             );
           })}
         </ul>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center rounded-full border border-white/10">
+            <button
+              onClick={() => window.history.back()}
+              className="grid h-9 w-9 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+              title="Revenir en arrière"
+              aria-label="Revenir en arrière"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <button
+              onClick={() => window.history.forward()}
+              className="grid h-9 w-9 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+              title="Revenir en avant"
+              aria-label="Revenir en avant"
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
           <Link
             href="/historique"
             className={`relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-white/10 ${

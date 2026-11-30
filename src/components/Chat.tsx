@@ -173,7 +173,10 @@ function ChatInner({
       started.current = true;
       send(initialQuestion, initialMessages);
       const w = window as Window & { __philoSearch?: string };
-      if (w.__philoSearch !== undefined) w.__philoSearch = "";
+      if (w.__philoSearch !== undefined) {
+        w.__philoSearch = "";
+        window.history.replaceState({ philoSearch: "" }, "");
+      }
       else window.history.replaceState(null, "", `/dialogue/${p.slug}`);
     }, 250);
     return () => clearTimeout(t);

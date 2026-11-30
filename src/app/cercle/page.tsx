@@ -16,8 +16,8 @@ export default function Page() {
           </>
         }
       >
-        Écris une phrase, puis laisse jusqu&apos;à cinq philosophes y répondre, chacun dans sa voix et dans le tableau de son
-        époque. Tire-les au sort ou choisis-les.
+        Écris une phrase, puis laisse un, cinq ou tous les philosophes y répondre, chacun dans sa voix et dans le tableau de
+        son époque. Tire-les au sort ou choisis-les, lis-les une à une, et emporte toutes les réponses.
       </PageHeader>
       <Suspense fallback={<div className="min-h-[40rem]" />}>
         <Cercle />
