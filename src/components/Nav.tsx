@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, History, Menu, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronLeft, ChevronRight, History, Menu, Search, X } from "lucide-react";
+import { openSearch } from "./CommandPalette";
 import { rankOf, useProgress, xpOf } from "@/lib/progress";
 import { useHistory } from "@/lib/history";
 
@@ -18,7 +20,7 @@ const links = [
 
 export function Logo() {
   return (
-    <Link href="/" className="group flex items-center gap-2.5">
+    <Link href="/" className="group flex items-center gap-2.5 rounded-full" aria-label="Philosophe, accueil">
       <span className="relative grid h-9 w-9 place-items-center rounded-full border border-gold-300/40 bg-gradient-to-br from-gold-200/20 to-transparent font-display text-lg text-gold-200 transition group-hover:border-gold-300/80">
         Φ
         <span className="absolute inset-0 rounded-full bg-gold-300/20 opacity-0 blur-md transition group-hover:opacity-100" />
@@ -36,6 +38,18 @@ export function Nav() {
   const sessions = useHistory().length;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [openedAt, setOpenedAt] = useState(pathname);
+
+  // Le menu se referme à chaque changement de page.
+  if (open && openedAt !== pathname) setOpen(false);
+  if (!open && openedAt !== pathname) setOpenedAt(pathname);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -47,22 +61,31 @@ export function Nav() {
   return (
     <div className="fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3 sm:px-4 sm:pt-4">
       <nav
+        aria-label="Navigation principale"
         className={`flex w-full max-w-6xl items-center justify-between gap-4 rounded-full px-4 py-2.5 transition-all duration-500 sm:px-5 ${
           scrolled || open ? "glass bg-ink-950/85 shadow-2xl shadow-black/40" : "border border-transparent"
         }`}
       >
         <Logo />
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="relative isolate hidden items-center gap-1 lg:flex">
           {links.map((l) => {
             const active = pathname.startsWith(l.href);
             return (
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  className={`rounded-full px-4 py-2 text-sm transition ${
-                    active ? "bg-white/10 text-white" : "text-white/60 hover:text-white"
+                  aria-current={active ? "page" : undefined}
+                  className={`relative block rounded-full px-4 py-2 text-sm transition-colors ${
+                    active ? "text-white" : "text-white/65 hover:text-white"
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      className="absolute inset-0 -z-10 rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    />
+                  )}
                   {l.label}
                 </Link>
               </li>
@@ -70,7 +93,17 @@ export function Nav() {
           })}
         </ul>
         <div className="flex items-center gap-1 sm:gap-2">
-          <div className="flex items-center rounded-full border border-white/10">
+          <button
+            onClick={openSearch}
+            className="group grid h-10 w-10 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white xl:flex xl:w-auto xl:gap-2 xl:border xl:border-white/10 xl:pr-2 xl:pl-3.5"
+            aria-label="Rechercher (Ctrl+K)"
+            title="Rechercher (⌘K)"
+          >
+            <Search size={18} />
+            <span className="hidden text-sm text-white/55 xl:inline">Rechercher</span>
+            <kbd className="hidden rounded-md border border-white/10 px-1.5 py-0.5 font-sans text-[10px] text-white/50 xl:inline">⌘K</kbd>
+          </button>
+          <div className="hidden items-center rounded-full border border-white/10 sm:flex">
             <button
               onClick={() => window.history.back()}
               className="grid h-9 w-9 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
@@ -129,28 +162,77 @@ export function Nav() {
             <span className="hidden text-gold-200 sm:inline">{rank.title}</span>
           </Link>
           <button
-            className="grid h-10 w-10 place-items-center rounded-full text-white/80 hover:bg-white/10 md:hidden"
-            onClick={() => setOpen((o) => !o)}
+            className="grid h-10 w-10 place-items-center rounded-full text-white/80 hover:bg-white/10 lg:hidden"
+            onClick={() => {
+              setOpenedAt(pathname);
+              setOpen((o) => !o);
+            }}
             aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={open}
+            aria-controls="menu-mobile"
           >
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </nav>
-      {open && (
-        <div className="glass absolute inset-x-3 top-[4.6rem] rounded-3xl p-3 md:hidden">
-          {[...links, { href: "/historique", label: "Mes échanges" }, { href: "/carnet", label: "Mon carnet" }].map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={() => setOpen(false)}
-              className="block rounded-2xl px-4 py-3 font-display text-lg text-white/85 hover:bg-white/5"
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="voile"
+            className="fixed inset-0 -z-10 bg-ink-950/75 backdrop-blur-sm lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setOpen(false)}
+            aria-hidden
+          />
+        )}
+        {open && (
+          <motion.div
+            key="menu"
+            id="menu-mobile"
+            className="absolute inset-x-3 top-[4.6rem] overflow-hidden rounded-3xl border border-white/10 bg-ink-900 p-3 shadow-2xl shadow-black/60 lg:hidden"
+            initial={{ opacity: 0, y: -12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          >
+            <nav aria-label="Menu principal" className="grid grid-cols-2 gap-1">
+              {[...links, { href: "/historique", label: "Mes échanges" }, { href: "/carnet", label: "Mon carnet" }].map((l, i) => {
+                const active = pathname.startsWith(l.href);
+                return (
+                  <motion.div
+                    key={l.href}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.03 * i, duration: 0.3 }}
+                  >
+                    <Link
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={`block rounded-2xl px-4 py-3.5 font-display text-lg transition ${
+                        active ? "bg-gold-300/10 text-gold-200" : "text-white/85 hover:bg-white/5"
+                      }`}
+                    >
+                      {l.label}
+                    </Link>
+                  </motion.div>
+                );
+              })}
+            </nav>
+            <button
+              onClick={() => {
+                setOpen(false);
+                openSearch();
+              }}
+              className="mt-2 flex w-full items-center gap-3 rounded-2xl border border-white/10 px-4 py-3.5 text-left text-white/60"
             >
-              {l.label}
-            </Link>
-          ))}
-        </div>
-      )}
+              <Search size={18} className="text-gold-300" /> Rechercher un philosophe, un concept…
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
