@@ -31,9 +31,10 @@ export const paintings: Record<string, Painting> = {
   "moderne-mer": { id: "moderne-mer", title: "La route vers la mer", style: "Peinture moderne méditerranéenne", focus: [0.25, 0.5, 0.75], mood: "jour" },
 };
 
-const INDE = new Set(["bouddha", "nagarjuna"]);
-const RENAISSANCE = new Set(["machiavel", "montaigne"]);
-const MER_D_ABORD = new Set(["camus", "fanon", "simone-weil"]);
+const INDE = new Set(["bouddha", "nagarjuna", "shankara"]);
+const RENAISSANCE = new Set(["machiavel", "montaigne", "erasme", "bruno", "christine-de-pizan"]);
+const MER_D_ABORD = new Set(["camus", "fanon", "simone-weil", "cesaire", "derrida"]);
+const NATURE = new Set(["thoreau", "zera-yacob", "ibn-tufayl"]);
 
 /** Les tableaux que traverse un dialogue avec ce philosophe, dans l'ordre du voyage. */
 export function paintingsFor(p: Philosopher): Painting[] {
@@ -48,7 +49,8 @@ export function paintingsFor(p: Philosopher): Painting[] {
   else if (p.era === "lumieres") ids = ["lumieres-ruines", "lumieres-ville"];
   else if (p.era === "xixe") ids = ["romantique-brume", "romantique-lune"];
   else ids = MER_D_ABORD.has(p.slug) ? ["moderne-mer", "moderne-paris"] : ["moderne-paris", "moderne-mer"];
-  if (p.slug === "maimonide" || p.slug === "augustin") ids = ["enluminure", "fresque-jardin"];
+  if (p.slug === "maimonide" || p.slug === "augustin" || p.slug === "boece" || p.slug === "plotin") ids = ["enluminure", "fresque-jardin"];
+  if (NATURE.has(p.slug)) ids = p.slug === "ibn-tufayl" ? ["persan-jardin", "fresque-jardin"] : ["romantique-brume", "hollande-port"];
   return ids.map((id) => paintings[id]);
 }
 

@@ -106,11 +106,21 @@ export default async function Page(props: PageProps<"/philosophes/[slug]">) {
           <Reveal delay={0.15} className="glass rounded-[2rem] p-8">
             <h2 className="font-display text-2xl text-white">Paroles</h2>
             <div className="mt-5 space-y-5">
-              {p.quotes.map((q) => (
-                <blockquote key={q} className="border-l-2 border-gold-300/50 pl-4 leading-relaxed text-white/70">
-                  {q}
-                </blockquote>
-              ))}
+              {p.quotes.length === 0 && (
+                <p className="text-sm leading-relaxed text-white/50 italic">
+                  Aucune formule courte n&apos;est attestée avec certitude : sa pensée se lit dans ses œuvres, et ses paroles sont paraphrasées dans les dialogues.
+                </p>
+              )}
+              {p.quotes.map((q) => {
+                const m = q.match(/^(.*?)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\.?$/);
+                const text = m ? m[1] : q;
+                return (
+                  <blockquote key={q} className="border-l-2 border-gold-300/50 pl-4 leading-relaxed text-white/75">
+                    «&nbsp;{text.replace(/\.$/, "")}&nbsp;»
+                    {m && <cite className="mt-1 block text-xs text-gold-200/70 not-italic">{m[2]}</cite>}
+                  </blockquote>
+                );
+              })}
             </div>
           </Reveal>
           <Reveal delay={0.2} className="glass rounded-[2rem] p-8">

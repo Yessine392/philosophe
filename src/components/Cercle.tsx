@@ -11,7 +11,9 @@ import {
   BookOpenText,
   Check,
   Download,
+  Map as MapIcon,
   Maximize2,
+  MessagesSquare,
   RotateCw,
   Search,
   Shuffle,
@@ -35,6 +37,8 @@ import {
   getCercleRun,
   openCercle,
   startCercle,
+  startReplies,
+  startSynthesis,
   stopCercle,
   useCercleRun,
   type CercleVoice,
@@ -105,6 +109,10 @@ function CercleInner() {
   const running = !!run?.running;
   const done = voices.filter((v) => v.status === "fini" && v.raw).length;
   const missing = voices.length - done;
+  const replied = voices.filter((v) => v.replyStatus === "fini" && v.reply).length;
+  const canReply = !running && done >= 2 && replied < done;
+  const synthesis = run?.synthesis ?? "";
+  const synthStatus = run?.synthStatus;
 
   const selection = mode === "hasard" ? drawn : chosen;
   const sorted = useMemo(() => [...philosophers].sort((a, b) => a.born - b.born), []);
@@ -138,7 +146,7 @@ function CercleInner() {
   async function download() {
     if (!run) return;
     setSaving("…");
-    const ok = await downloadCercle(run.asked, run.voices);
+    const ok = await downloadCercle(run.asked, run.voices, run.synthStatus === "fini" ? run.synthesis : undefined);
     setSaving(ok ? "Téléchargé" : "Téléchargement refusé");
     setTimeout(() => setSaving(null), 2500);
   }
@@ -387,6 +395,22 @@ function CercleInner() {
                     <Download size={15} /> {saving ?? "Télécharger les réponses"}
                   </button>
                 )}
+                {canReply && (
+                  <button
+                    onClick={() => startReplies()}
+                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-gold-200 to-gold-400 px-4 py-2 text-sm font-medium text-ink-950 transition hover:scale-[1.03]"
+                  >
+                    <MessagesSquare size={15} /> {replied ? "Finir le second tour" : "Qu'ils se répondent"}
+                  </button>
+                )}
+                {!running && done >= 2 && synthStatus !== "fini" && (
+                  <button
+                    onClick={() => startSynthesis()}
+                    className="inline-flex items-center gap-2 rounded-full border border-gold-300/40 px-4 py-2 text-sm text-gold-100 transition hover:bg-gold-300/10"
+                  >
+                    <MapIcon size={15} /> Carte du cercle
+                  </button>
+                )}
                 {!running && missing > 0 && (
                   <button onClick={() => completeCercle()} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/75 transition hover:bg-white/5">
                     <RotateCw size={15} /> Faire répondre les {missing} manquant{missing > 1 ? "s" : ""}
@@ -403,6 +427,41 @@ function CercleInner() {
                 <VoiceCard key={`${run?.id}-${v.slug}`} voice={v} index={i} asked={asked} sessionId={run?.id ?? ""} kept={kept.has(v.slug)} onKeep={() => keep(v)} />
               ))}
             </div>
+            {(synthesis || synthStatus === "parle" || synthStatus === "erreur") && (
+              <motion.section
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                className="relative mx-auto mt-14 max-w-3xl overflow-hidden rounded-[2rem] border border-gold-300/25 bg-gradient-to-b from-gold-300/[0.07] to-ink-900/80 p-7 shadow-2xl shadow-black/40 sm:p-10"
+              >
+                <p className="flex items-center gap-2 text-[11px] tracking-[0.3em] text-gold-300/85 uppercase">
+                  <MapIcon size={14} /> Carte du cercle
+                </p>
+                <h3 className="mt-2 font-display text-3xl font-light text-white">Ce que le cercle a révélé</h3>
+                <div className="mt-6 text-[0.98rem] leading-[1.75] text-white/85">
+                  {synthStatus === "erreur" ? (
+                    <p className="text-sm text-rose-200">{run?.synthError}</p>
+                  ) : synthesis ? (
+                    <Markdown text={synthesis} />
+                  ) : (
+                    <p className="animate-pulse-soft font-display text-white/45 italic">Le professeur relit chaque réponse…</p>
+                  )}
+                </div>
+                {synthStatus === "fini" && (
+                  <button
+                    onClick={() => {
+                      addNote(`*Carte du cercle : « ${asked} »*\n\n${synthesis}`, "cercle");
+                      setKept(new Set(kept).add("__carte"));
+                    }}
+                    disabled={kept.has("__carte")}
+                    className="mt-6 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white/50 transition hover:bg-white/5 hover:text-gold-200 disabled:opacity-60"
+                  >
+                    {kept.has("__carte") ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                    {kept.has("__carte") ? "Gardée dans ton carnet" : "Garder la carte"}
+                  </button>
+                )}
+              </motion.section>
+            )}
           </>
         )}
       </div>
@@ -476,6 +535,25 @@ function VoiceCard({
             </p>
           )}
         </div>
+        {voice.replyStatus && (
+          <div className="mt-5 rounded-2xl border border-gold-300/15 bg-gold-300/[0.05] p-4">
+            <p className="mb-2 flex items-center gap-1.5 text-[10px] tracking-[0.25em] text-gold-300/80 uppercase">
+              <MessagesSquare size={12} /> Au second tour
+            </p>
+            <div className="text-[0.93rem] leading-[1.7] text-white/80">
+              {voice.replyStatus === "erreur" ? (
+                <p className="text-sm text-rose-200">{voice.reply}</p>
+              ) : voice.reply ? (
+                <>
+                  <Markdown text={sceneOf(voice.reply).body} />
+                  {voice.replyStatus === "parle" && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-gold-300" />}
+                </>
+              ) : (
+                <p className="font-display text-white/40 italic">{voice.replyStatus === "attente" ? "lit les autres réponses…" : "prépare sa réplique…"}</p>
+              )}
+            </div>
+          </div>
+        )}
         {voice.status === "fini" && scene.body && (
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
             {scene.motifs.map((m) => (

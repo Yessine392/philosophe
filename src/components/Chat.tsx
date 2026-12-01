@@ -4,14 +4,24 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, BookOpen, ChevronDown, RotateCcw, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, BookOpen, Brain, ChevronDown, Feather, GraduationCap, MessagesSquare, RotateCcw, ScrollText, Square, Swords, X } from "lucide-react";
 import type { Philosopher } from "@/lib/types";
 import { Avatar } from "./Avatar";
-import { Markdown } from "./Markdown";
+import { citedWorks, Markdown } from "./Markdown";
 import { addNote, recordMessage } from "@/lib/progress";
 import { motifs as motifLabels, paintingsFor, parseScene, sceneOf, type Motif, type Painting } from "@/data/tableaux";
 import { Tableau } from "./Tableau";
 import { getSession, getSessions, newId, queryParam, saveSession, type DialogueSession } from "@/lib/history";
+import { isMode, modeById, modes, type DialogueMode } from "@/lib/modes";
+import { memoryCount, memoryFor, setMemoryEnabled, useMemoryEnabled } from "@/lib/memory";
+
+const modeIcons: Record<DialogueMode, typeof Feather> = {
+  voyage: MessagesSquare,
+  maieutique: Feather,
+  contradiction: Swords,
+  texte: ScrollText,
+  oral: GraduationCap,
+};
 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 const roman = (n: number) => ROMAN[n] ?? String(n);
@@ -52,11 +62,14 @@ export function Chat(props: { philosopher: Philosopher }) {
         ? undefined
         : (getSessions().find((s) => s.kind === "dialogue" && s.slug === slug) as DialogueSession | undefined);
   const id = session?.id ?? newId();
+  const askedMode = queryParam("mode");
+  const mode: DialogueMode = session?.style ?? (isMode(askedMode) ? askedMode : "voyage");
   return (
     <ChatInner
       key={`${slug}-${id}`}
       {...props}
       sessionId={id}
+      initialMode={mode}
       initialMessages={session?.messages ?? []}
       initialQuestion={q ? q.slice(0, 600) : undefined}
     />
@@ -68,9 +81,11 @@ function ChatInner({
   sessionId: initialId,
   initialMessages,
   initialQuestion,
+  initialMode,
 }: {
   philosopher: Philosopher;
   sessionId: string;
+  initialMode: DialogueMode;
   initialMessages: Msg[];
   initialQuestion?: string;
 }) {
@@ -86,6 +101,23 @@ function ChatInner({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
   const [carnetOpen, setCarnetOpen] = useState(false);
+  const [mode, setMode] = useState<DialogueMode>(initialMode);
+  const [modeMenu, setModeMenu] = useState(false);
+  const modeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!modeMenu) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !modeRef.current?.contains(e.target as Node)) setModeMenu(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [modeMenu]);
+  const memoryOn = useMemoryEnabled();
+  const [remembered] = useState(() => memoryCount(philosopher.slug, initialId));
   const stationCount = messages.filter((m) => m.role === "assistant").length;
   const lastCount = useRef(stationCount);
 
@@ -108,9 +140,10 @@ function ChatInner({
 
   // Chaque voyage est enregistré dans l'historique, pour être repris plus tard.
   useEffect(() => {
-    if (streaming || !messages.length) return;
-    saveSession({ id: sessionId, kind: "dialogue", updatedAt: Date.now(), slug: p.slug, messages: messages.slice(-60) });
-  }, [messages, streaming, p.slug, sessionId]);
+    // Simplement rouvrir un voyage ne le fait pas remonter dans l'historique.
+    if (streaming || !messages.length || messages === initialMessages) return;
+    saveSession({ id: sessionId, kind: "dialogue", updatedAt: Date.now(), slug: p.slug, messages: messages.slice(-60), style: mode });
+  }, [messages, streaming, p.slug, sessionId, mode, initialMessages]);
 
   const send = useCallback(
     async (text: string, history?: Msg[]) => {
@@ -130,7 +163,7 @@ function ChatInner({
         const res = await fetch("/api/dialogue", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slug: p.slug, messages: next }),
+          body: JSON.stringify({ slug: p.slug, messages: next, style: mode, memory: memoryFor(p.slug, sessionId) }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -163,7 +196,7 @@ function ChatInner({
         textareaRef.current?.focus();
       }
     },
-    [messages, streaming, p.slug],
+    [messages, streaming, p.slug, mode, sessionId],
   );
 
   // Question passée dans l'URL (?q=…)
@@ -249,6 +282,51 @@ function ChatInner({
             )}
           </p>
         </div>
+        <div ref={modeRef} className="relative">
+          <button
+            onClick={() => setModeMenu((o) => !o)}
+            className="flex items-center gap-1.5 rounded-full border border-gold-300/25 px-3 py-2 text-xs text-gold-100 transition hover:bg-gold-300/10"
+            aria-haspopup="menu"
+            aria-expanded={modeMenu}
+          >
+            <ModeIcon mode={mode} size={14} /> <span className="hidden sm:inline">{modeById[mode].label}</span>
+            <ChevronDown size={13} className={`transition ${modeMenu ? "rotate-180" : ""}`} />
+          </button>
+          <AnimatePresence>
+            {modeMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                role="menu"
+                className="absolute top-full right-0 z-40 mt-2 w-72 rounded-2xl border border-white/10 bg-ink-900/95 p-1.5 shadow-2xl backdrop-blur-xl"
+              >
+                {modes.map((m) => (
+                  <button
+                    key={m.id}
+                    role="menuitemradio"
+                    aria-checked={mode === m.id}
+                    onClick={() => {
+                      setMode(m.id);
+                      setModeMenu(false);
+                      textareaRef.current?.focus();
+                    }}
+                    className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/[0.06] ${mode === m.id ? "bg-white/[0.06]" : ""}`}
+                  >
+                    <ModeIcon mode={m.id} size={16} className="mt-0.5 shrink-0 text-gold-200" />
+                    <span>
+                      <span className="block text-sm text-white">{m.label}</span>
+                      <span className="block text-[11px] leading-snug text-white/45">{m.description}</span>
+                    </span>
+                  </button>
+                ))}
+                <div className="mt-1 border-t border-white/10 px-3 pt-2.5 pb-1.5">
+                  <MemoryToggle on={memoryOn} name={shortName} count={remembered} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
         {!empty && (
           <>
             <button
@@ -298,10 +376,32 @@ function ChatInner({
               className="mt-10 w-full max-w-xl"
             >
               <p className="mb-3 text-sm text-white/60">
-                Chaque réponse t&apos;emmènera dans un nouveau tableau, qui s&apos;anime au fil de ses paroles. Choisis un chemin, ou pose ta propre question.
+                Chaque réponse t&apos;emmènera dans un nouveau tableau, qui s&apos;anime au fil de ses paroles. Choisis une manière de dialoguer, puis un chemin ou ta propre question.
               </p>
+              <div className="scrollbar-none -mx-4 mb-4 flex snap-x gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0">
+                {modes.map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setMode(m.id)}
+                    aria-pressed={mode === m.id}
+                    className={`flex shrink-0 snap-start items-center gap-2 rounded-full border px-3.5 py-2 text-sm backdrop-blur-md transition ${
+                      mode === m.id
+                        ? "border-gold-300/70 bg-gold-300/15 text-gold-100"
+                        : "border-white/15 bg-ink-950/50 text-white/65 hover:border-white/30 hover:text-white"
+                    }`}
+                  >
+                    <ModeIcon mode={m.id} size={15} /> {m.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mb-4 min-h-[2.5em] text-[13px] leading-snug text-gold-100/75 italic">{modeById[mode].description}</p>
+              {remembered > 0 && (
+                <div className="mb-4 flex justify-center">
+                  <MemoryToggle on={memoryOn} name={shortName} count={remembered} pill />
+                </div>
+              )}
               <div className="grid gap-2.5">
-                {p.starters.map((st) => (
+                {(mode === "oral" ? ["Je suis prêt pour l'oral."] : mode === "texte" ? ["Propose-moi un texte à expliquer.", ...p.starters.slice(0, 2)] : p.starters).map((st) => (
                   <button
                     key={st}
                     onClick={() => send(st)}
@@ -371,6 +471,16 @@ function ChatInner({
                   )}
                   {live && st.body && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-gold-300" />}
                 </div>
+                {!live && citedWorks(st.body).length > 0 && (
+                  <div className="mt-5 flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] tracking-[0.25em] text-white/35 uppercase">Source</span>
+                    {citedWorks(st.body).map((w) => (
+                      <span key={w} className="inline-flex items-center gap-1.5 rounded-full bg-gold-300/10 px-2.5 py-1 text-[11px] text-gold-100/90">
+                        <BookOpen size={12} /> {w}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
                   {st.motifs.map((m) => (
                     <span key={m} className="rounded-full border border-gold-300/25 px-2.5 py-0.5 text-[11px] text-gold-200/80">
@@ -420,7 +530,7 @@ function ChatInner({
                 send(input);
               }
             }}
-            placeholder={empty ? `Interroge ${shortName}…` : "Continuer le voyage…"}
+            placeholder={empty ? (mode === "voyage" ? `Interroge ${shortName}…` : modeById[mode].placeholder) : mode === "voyage" ? "Continuer le voyage…" : `${modeById[mode].label} · ta réponse…`}
             className="max-h-[200px] flex-1 resize-none bg-transparent py-3 leading-relaxed text-white placeholder:text-white/40 focus:outline-none"
           />
           {streaming ? (
@@ -533,5 +643,36 @@ function CarnetDeVoyage({ philosopher: p, stations, onClose }: { philosopher: Ph
         </div>
       </div>
     </motion.div>
+  );
+}
+
+function ModeIcon({ mode, size, className }: { mode: DialogueMode; size: number; className?: string }) {
+  const Icon = modeIcons[mode];
+  return <Icon size={size} className={className} />;
+}
+
+/** Le philosophe se souvient (ou non) des échanges passés. */
+function MemoryToggle({ on, name, count, pill }: { on: boolean; name: string; count: number; pill?: boolean }) {
+  const label = on
+    ? count > 0
+      ? `${name} se souvient de vos ${count} échange${count > 1 ? "s" : ""}`
+      : `${name} se souviendra de vos échanges`
+    : "Mémoire désactivée";
+  return (
+    <button
+      onClick={() => setMemoryEnabled(!on)}
+      role="switch"
+      aria-checked={on}
+      title="Les souvenirs restent dans ton navigateur ; un court résumé accompagne chaque question."
+      className={`inline-flex items-center gap-2 text-xs transition ${
+        pill ? "rounded-full border border-white/15 bg-ink-950/55 px-3 py-1.5 backdrop-blur-md hover:border-gold-300/40" : "w-full"
+      } ${on ? "text-gold-100/85" : "text-white/45"}`}
+    >
+      <Brain size={14} className={on ? "text-gold-200" : ""} />
+      <span className={pill ? "" : "flex-1 text-left"}>{label}</span>
+      <span className={`relative h-4 w-7 rounded-full transition ${on ? "bg-gold-300/70" : "bg-white/15"}`}>
+        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-ink-950 transition-all ${on ? "left-3.5" : "left-0.5"}`} />
+      </span>
+    </button>
   );
 }

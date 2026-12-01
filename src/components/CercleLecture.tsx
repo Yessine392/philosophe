@@ -38,7 +38,7 @@ function Lecture({ sessionId, voix }: { sessionId: string; voix: string }) {
   const asked = live?.asked ?? (saved?.kind === "cercle" ? saved.asked : "");
   const voices: CercleVoice[] =
     live?.voices ??
-    (saved?.kind === "cercle" ? saved.voices.map((v) => ({ slug: v.slug, raw: v.raw, status: v.raw ? "fini" : "attente" })) : []);
+    (saved?.kind === "cercle" ? saved.voices.map((v) => ({ slug: v.slug, raw: v.raw, status: v.raw ? "fini" : "attente", ...(v.reply ? { reply: v.reply, replyStatus: "fini" as const } : {}) })) : []);
 
   const index = Math.max(0, voices.findIndex((v) => v.slug === voix));
   const voice = voices[index];
@@ -84,7 +84,7 @@ function Lecture({ sessionId, voix }: { sessionId: string; voix: string }) {
 
   const download = async () => {
     setSaving("…");
-    const ok = await downloadCercle(asked, voices);
+    const ok = await downloadCercle(asked, voices, live?.synthesis ?? (saved?.kind === "cercle" ? saved.synthesis : undefined));
     setSaving(ok ? "Téléchargé" : "Refusé");
     setTimeout(() => setSaving(null), 2500);
   };
@@ -146,6 +146,14 @@ function Lecture({ sessionId, voix }: { sessionId: string; voix: string }) {
               <p className="font-display text-white/50 italic">{voice.status === "attente" ? "Attend son tour de parole…" : "Réfléchit…"}</p>
             )}
           </div>
+          {voice.reply && voice.replyStatus !== "erreur" && (
+            <div className="mt-6 rounded-2xl border border-gold-300/15 bg-gold-300/[0.05] p-5">
+              <p className="mb-2 text-[10px] tracking-[0.25em] text-gold-300/80 uppercase">Au second tour</p>
+              <div className="text-[0.98rem] leading-[1.75] text-white/82">
+                <Markdown text={sceneOf(voice.reply).body} />
+              </div>
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
             {scene.motifs.map((m) => (
               <span key={m} className="rounded-full border border-gold-300/25 px-2.5 py-0.5 text-[11px] text-gold-200/80">
