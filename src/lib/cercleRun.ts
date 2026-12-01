@@ -10,8 +10,25 @@ import { getSession, newId, saveSession, type CercleSession } from "./history";
  */
 
 export type VoiceStatus = "attente" | "parle" | "fini" | "erreur";
-export type CercleVoice = { slug: string; raw: string; status: VoiceStatus; error?: string };
-export type CercleRun = { id: string; asked: string; voices: CercleVoice[]; running: boolean };
+export type CercleVoice = {
+  slug: string;
+  raw: string;
+  status: VoiceStatus;
+  error?: string;
+  /** Deuxième tour : sa réponse aux autres. */
+  reply?: string;
+  replyStatus?: VoiceStatus;
+};
+export type CercleRun = {
+  id: string;
+  asked: string;
+  voices: CercleVoice[];
+  running: boolean;
+  /** Carte du cercle par le professeur. */
+  synthesis?: string;
+  synthStatus?: VoiceStatus;
+  synthError?: string;
+};
 
 const CONCURRENCY = 3;
 
@@ -51,7 +68,8 @@ function persist(id: string) {
     kind: "cercle",
     updatedAt: Date.now(),
     asked: run.asked,
-    voices: run.voices.map((v) => ({ slug: v.slug, raw: v.raw })),
+    voices: run.voices.map((v) => ({ slug: v.slug, raw: v.raw, ...(v.reply ? { reply: v.reply } : {}) })),
+    ...(run.synthesis && run.synthStatus === "fini" ? { synthesis: run.synthesis } : {}),
   };
   saveSession(session);
 }
@@ -135,9 +153,111 @@ export function openCercle(id: string): CercleRun | null {
   run = {
     id: s.id,
     asked: s.asked,
-    voices: s.voices.map((v) => ({ slug: v.slug, raw: v.raw, status: v.raw ? "fini" : "attente" })),
+    voices: s.voices.map((v) => ({
+      slug: v.slug,
+      raw: v.raw,
+      status: v.raw ? "fini" : "attente",
+      ...(v.reply ? { reply: v.reply, replyStatus: "fini" as const } : {}),
+    })),
     running: false,
+    ...(s.synthesis ? { synthesis: s.synthesis, synthStatus: "fini" as const } : {}),
   };
   emit();
   return run;
+}
+
+/** Lit une réponse diffusée par une route /api/*. */
+async function streamPost(url: string, body: object, signal: AbortSignal, onText: (t: string) => void) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || "Le cercle s'est tu.");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let acc = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    acc += decoder.decode(value, { stream: true });
+    onText(acc);
+  }
+  return acc;
+}
+
+/** Les réponses du premier tour, sans indication de scène, pour les autres voix. */
+function firstAnswers(r: CercleRun) {
+  return r.voices
+    .filter((v) => v.status === "fini" && v.raw)
+    .map((v) => ({ slug: v.slug, text: v.raw.replace(/^\s*\[\[[^\]]*\]\]\s*/, "").slice(0, 1600) }));
+}
+
+/** Deuxième tour : chaque philosophe lit les autres et leur répond. */
+export function startReplies() {
+  if (!run || run.running) return;
+  const id = run.id;
+  const answers = firstAnswers(run);
+  if (answers.length < 2) return;
+  const slugs = run.voices.filter((v) => v.status === "fini" && v.raw && v.replyStatus !== "fini").map((v) => v.slug);
+  if (!slugs.length) return;
+  controller?.abort();
+  const ctrl = new AbortController();
+  controller = ctrl;
+  update(id, (r) => ({
+    ...r,
+    running: true,
+    voices: r.voices.map((v) => (slugs.includes(v.slug) ? { ...v, reply: "", replyStatus: "attente" } : v)),
+  }));
+  const queue = [...slugs];
+  const worker = async () => {
+    while (queue.length && !ctrl.signal.aborted) {
+      const slug = queue.shift()!;
+      setVoice(id, slug, { replyStatus: "parle" });
+      recordMessage(slug);
+      try {
+        await streamPost("/api/cercle", { kind: "reponse", asked: run?.asked, slug, answers }, ctrl.signal, (t) => setVoice(id, slug, { reply: t }));
+        setVoice(id, slug, { replyStatus: "fini" });
+        persist(id);
+      } catch (e) {
+        if ((e as Error).name === "AbortError") {
+          const v = run?.voices.find((x) => x.slug === slug);
+          setVoice(id, slug, { replyStatus: v?.reply ? "fini" : undefined });
+        } else setVoice(id, slug, { replyStatus: "erreur", reply: (e as Error).message });
+      }
+    }
+  };
+  void Promise.all(Array.from({ length: Math.min(CONCURRENCY, slugs.length) }, worker)).then(() => {
+    update(id, (r) => ({ ...r, running: false }));
+    persist(id);
+  });
+}
+
+/** Le professeur dresse la carte du cercle. */
+export function startSynthesis() {
+  if (!run || run.running) return;
+  const id = run.id;
+  const answers = firstAnswers(run).map((a) => {
+    const reply = run?.voices.find((v) => v.slug === a.slug && v.replyStatus === "fini")?.reply;
+    return reply ? { ...a, text: `${a.text}\n\n(Au second tour : ${reply.replace(/^\s*\[\[[^\]]*\]\]\s*/, "").slice(0, 700)})` } : a;
+  });
+  if (answers.length < 2) return;
+  controller?.abort();
+  const ctrl = new AbortController();
+  controller = ctrl;
+  update(id, (r) => ({ ...r, running: true, synthesis: "", synthStatus: "parle", synthError: undefined }));
+  streamPost("/api/cercle", { kind: "synthese", asked: run.asked, answers }, ctrl.signal, (t) => update(id, (r) => ({ ...r, synthesis: t })))
+    .then(() => update(id, (r) => ({ ...r, synthStatus: "fini" })))
+    .catch((e) => {
+      if ((e as Error).name === "AbortError") update(id, (r) => ({ ...r, synthStatus: r.synthesis ? "fini" : undefined }));
+      else update(id, (r) => ({ ...r, synthStatus: "erreur", synthError: (e as Error).message }));
+    })
+    .finally(() => {
+      update(id, (r) => ({ ...r, running: false }));
+      persist(id);
+    });
 }

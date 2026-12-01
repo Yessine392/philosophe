@@ -1,6 +1,7 @@
 import type { Philosopher } from "@/lib/types";
+import { morePhilosophers } from "./philosophers-more";
 
-export const philosophers: Philosopher[] = [
+const corePhilosophers: Philosopher[] = [
   // ───────────────────────────── ANTIQUITÉ ─────────────────────────────
   {
     slug: "heraclite",
@@ -1691,6 +1692,9 @@ export const philosophers: Philosopher[] = [
     hue: 275,
   },
 ];
+
+/** Toutes les voix, rangées par date de naissance. */
+export const philosophers: Philosopher[] = [...corePhilosophers, ...morePhilosophers].sort((a, b) => a.born - b.born);
 
 export const philosopherBySlug = Object.fromEntries(
   philosophers.map((p) => [p.slug, p]),

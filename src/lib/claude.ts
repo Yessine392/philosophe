@@ -93,21 +93,4 @@ export function streamText(opts: {
 }
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
-
-/** Nettoie et borne l'historique envoyé par le client. */
-export function sanitizeHistory(raw: unknown, maxTurns = 40): ChatTurn[] {
-  if (!Array.isArray(raw)) return [];
-  const turns = raw
-    .filter(
-      (m): m is ChatTurn =>
-        !!m &&
-        (m.role === "user" || m.role === "assistant") &&
-        typeof m.content === "string" &&
-        m.content.trim().length > 0,
-    )
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }))
-    .slice(-maxTurns);
-  // L'API exige que la conversation commence par l'utilisateur.
-  while (turns.length && turns[0].role !== "user") turns.shift();
-  return turns;
-}
+export { sanitizeHistory } from "./requests";

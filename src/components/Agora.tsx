@@ -12,6 +12,7 @@ import { Markdown } from "./Markdown";
 import { recordDebate } from "@/lib/progress";
 import { getSession, newId, saveSession, type AgoraSession } from "@/lib/history";
 import { RecentSessions } from "./RecentSessions";
+import { agoraFormats, type AgoraFormat } from "@/lib/modes";
 
 type Entry = { speaker: string; text: string };
 
@@ -37,6 +38,16 @@ const pairs: [string, string][] = [
   ["descartes", "hume"],
   ["al-ghazali", "averroes"],
   ["sartre", "camus"],
+  ["mencius", "hobbes"],
+  ["mozi", "confucius"],
+  ["protagoras", "platon"],
+  ["rawls", "nietzsche"],
+  ["christine-de-pizan", "aristote"],
+  ["thoreau", "hobbes"],
+  ["dogen", "descartes"],
+  ["cesaire", "hegel"],
+  ["erasme", "machiavel"],
+  ["deleuze", "hegel"],
 ];
 
 function Picker({
@@ -131,6 +142,7 @@ function AgoraInner({ restored, initialA: qa, initialB: qb }: { restored?: Agora
   const [topic, setTopic] = useState(restored?.topic ?? suggestions[2]);
   const [entries, setEntries] = useState<Entry[]>(restored?.entries ?? []);
   const [synthesis, setSynthesis] = useState(restored?.synthesis ?? "");
+  const [format, setFormat] = useState<AgoraFormat>(restored?.format ?? "libre");
   const [sessionId, setSessionId] = useState(restored?.id ?? newId());
   const [speaking, setSpeaking] = useState<string | null>(null);
   // Nombre de tours de parole jusqu'auquel la lecture automatique continue.
@@ -180,7 +192,7 @@ function AgoraInner({ restored, initialA: qa, initialB: qb }: { restored?: Agora
     const base = [...history, { speaker: next, text: "" }];
     setEntries(base);
     try {
-      const text = await stream({ a: aSlug, b: bSlug, topic, transcript: history, next }, (t) =>
+      const text = await stream({ a: aSlug, b: bSlug, topic, transcript: history, next, format }, (t) =>
         setEntries([...history, { speaker: next, text: t }]),
       );
       const done = [...history, { speaker: next, text }];
@@ -199,7 +211,7 @@ function AgoraInner({ restored, initialA: qa, initialB: qb }: { restored?: Agora
   // Chaque débat est enregistré dans l'historique dès qu'une prise de parole se termine.
   useEffect(() => {
     if (speaking || !entries.some((e) => e.text)) return;
-    saveSession({ id: sessionId, kind: "agora", updatedAt: Date.now(), a: aSlug, b: bSlug, topic, entries, synthesis });
+    saveSession({ id: sessionId, kind: "agora", updatedAt: Date.now(), a: aSlug, b: bSlug, topic, entries, synthesis, format });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speaking, entries, synthesis, sessionId]);
 
@@ -217,7 +229,7 @@ function AgoraInner({ restored, initialA: qa, initialB: qb }: { restored?: Agora
     setSynthesis("");
     setError(null);
     try {
-      await stream({ a: aSlug, b: bSlug, topic, transcript: entries, next: "synthese" }, setSynthesis);
+      await stream({ a: aSlug, b: bSlug, topic, transcript: entries, next: "synthese", format }, setSynthesis);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -278,6 +290,26 @@ function AgoraInner({ restored, initialA: qa, initialB: qb }: { restored?: Agora
                   }`}
                 >
                   {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-8">
+            <p className="mb-2 text-xs tracking-[0.25em] text-white/40 uppercase">La forme du débat</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {agoraFormats.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setFormat(f.id)}
+                  aria-pressed={format === f.id}
+                  className={`rounded-2xl border px-4 py-3 text-left transition ${
+                    format === f.id ? "border-gold-300/60 bg-gold-300/10" : "border-white/10 hover:border-white/25"
+                  }`}
+                >
+                  <span className={`block font-display text-lg ${format === f.id ? "text-gold-100" : "text-white/85"}`}>{f.label}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-white/45">
+                    {f.id === "interrogatoire" ? `${a.name.split(" (")[0]} interroge, ${b.name.split(" (")[0]} répond.` : f.description}
+                  </span>
                 </button>
               ))}
             </div>

@@ -1,6 +1,5 @@
 /** Remplace les routes /api/* par le Claude du visiteur (capacité « sample » de l'Artifact). */
-import { getPhilosopher } from "@/data/philosophers";
-import { agoraSystemPrompt, circleSystemPrompt, dialogueSystemPrompt, synthesisSystemPrompt } from "@/lib/persona";
+import { buildAgora, buildCercle, buildDialogue, type Built } from "@/lib/requests";
 
 type Turn = { role: "user" | "assistant"; content: string };
 type SampleFn = (
@@ -79,67 +78,24 @@ const withSystem = (system: string, turns: Turn[]): Turn[] => {
   ];
 };
 
-function sanitize(raw: unknown): Turn[] {
-  if (!Array.isArray(raw)) return [];
-  const t = raw
-    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-    .map((m) => ({ role: m.role as Turn["role"], content: String(m.content).slice(0, 6000) }))
-    .slice(-40);
-  while (t.length && t[0].role !== "user") t.shift();
-  return t;
-}
-
-async function dialogue(body: Record<string, unknown>, signal?: AbortSignal | null) {
-  const p = typeof body.slug === "string" ? getPhilosopher(body.slug) : undefined;
-  if (!p) return json(404, "Philosophe inconnu.");
-  const messages = sanitize(body.messages);
-  if (!messages.length || messages[messages.length - 1].role !== "user") return json(400, "Aucune question à poser.");
-  if (body.mode === "cercle") {
-    const others = Array.isArray(body.others)
-      ? (body.others as unknown[]).map((s) => getPhilosopher(String(s))?.name).filter((n): n is string => !!n).slice(0, 4)
-      : [];
-    return streamFrom(withSystem(circleSystemPrompt(p, others), messages.slice(-1)), signal);
-  }
-  return streamFrom(withSystem(dialogueSystemPrompt(p), messages), signal);
-}
-
-type Entry = { speaker: string; text: string };
-async function agora(body: Record<string, unknown>, signal?: AbortSignal | null) {
-  const a = getPhilosopher(String(body.a));
-  const b = getPhilosopher(String(body.b));
-  const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 300) : "";
-  if (!a || !b || a.slug === b.slug || !topic) return json(400, "Choisissez deux philosophes différents et une question.");
-  const transcript: Entry[] = Array.isArray(body.transcript)
-    ? (body.transcript as Entry[])
-        .filter((e) => e && typeof e.speaker === "string" && typeof e.text === "string")
-        .slice(-24)
-        .map((e) => ({ speaker: e.speaker, text: e.text.slice(0, 4000) }))
-    : [];
-  const nameOf = (s: string) => (s === a.slug ? a.name : s === b.slug ? b.name : "L'élève (modérateur)");
-  const rendered = transcript.length
-    ? transcript.map((e) => `**${nameOf(e.speaker)}** : ${e.text}`).join("\n\n")
-    : "(Le débat n'a pas encore commencé.)";
-  if (body.next === "synthese") {
-    return streamFrom(
-      withSystem(synthesisSystemPrompt(a, b, topic), [{ role: "user", content: `Voici le débat :\n\n${rendered}\n\nRédige la synthèse.` }]),
-      signal,
-    );
-  }
-  const speaker = body.next === b.slug ? b : a;
-  const opponent = speaker === a ? b : a;
-  const instruction = transcript.length
-    ? `Voici le débat jusqu'ici :\n\n${rendered}\n\nC'est à toi, ${speaker.name}, de prendre la parole.`
-    : `Ouvre le débat : expose ta position sur la question « ${topic} » et interpelle ${opponent.name}.`;
-  return streamFrom(withSystem(agoraSystemPrompt(speaker, opponent, topic), [{ role: "user", content: instruction }]), signal);
+function run(built: Built, signal?: AbortSignal | null) {
+  if (!built.ok) return Promise.resolve(json(built.status, built.error));
+  return streamFrom(withSystem(built.system, built.messages), signal);
 }
 
 export function installSampleBridge() {
   const original = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (url === "/api/dialogue" || url === "/api/agora") {
-      const body = JSON.parse(String(init?.body ?? "{}"));
-      return url === "/api/dialogue" ? dialogue(body, init?.signal) : agora(body, init?.signal);
+    const builder = url === "/api/dialogue" ? buildDialogue : url === "/api/agora" ? buildAgora : url === "/api/cercle" ? buildCercle : null;
+    if (builder) {
+      let body: Record<string, unknown> | null = null;
+      try {
+        body = JSON.parse(String(init?.body ?? "{}"));
+      } catch {
+        /* corps illisible : le constructeur renverra une erreur */
+      }
+      return run(builder(body), init?.signal);
     }
     return original(input, init);
   };

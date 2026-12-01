@@ -1,19 +1,30 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { AgoraFormat, DialogueMode } from "./modes";
 
 /** Historique des échanges : dialogues, cercles et débats, gardés dans le navigateur. */
 
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 export type AgoraEntry = { speaker: string; text: string };
 
-export type DialogueSession = { id: string; kind: "dialogue"; updatedAt: number; slug: string; messages: ChatMsg[] };
+export type DialogueSession = {
+  id: string;
+  kind: "dialogue";
+  updatedAt: number;
+  slug: string;
+  messages: ChatMsg[];
+  /** Manière de dialoguer (maïeutique, contradiction…) ; absent = conversation libre. */
+  style?: DialogueMode;
+};
 export type CercleSession = {
   id: string;
   kind: "cercle";
   updatedAt: number;
   asked: string;
-  voices: { slug: string; raw: string }[];
+  voices: { slug: string; raw: string; reply?: string }[];
+  /** Carte du cercle dressée par le professeur. */
+  synthesis?: string;
 };
 export type AgoraSession = {
   id: string;
@@ -24,6 +35,7 @@ export type AgoraSession = {
   topic: string;
   entries: AgoraEntry[];
   synthesis: string;
+  format?: AgoraFormat;
 };
 export type Session = DialogueSession | CercleSession | AgoraSession;
 

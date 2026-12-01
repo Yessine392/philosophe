@@ -7,9 +7,11 @@ Une application web pour apprendre la philosophie, d'Héraclite à Foucault et d
 ## Ce qu'on y trouve
 
 - **Parcours** : 7 parcours, 21 leçons (présocratiques, sagesses antiques, Asie, falsafa et scolastique, raison moderne, XIXe siècle, XXe siècle). Chaque leçon a une méditation à écrire et un quiz.
-- **Philosophes** : 55 fiches (vie, idées clés, œuvres, citations, concepts), avec recherche et filtres par époque et tradition.
-- **Dialogue** : conversation en streaming avec chaque philosophe. Le persona s'appuie sur ses œuvres réelles, refuse d'inventer des citations, assume ses zones d'ombre et pousse l'élève à penser par lui-même.
-- **Agora** : deux philosophes débattent d'une question ; tu interviens en modérateur et tu demandes une synthèse.
+- **Philosophes** : 90 fiches, de Protagoras à Wiredu, de Mozi et Shankara à Dōgen, Christine de Pizan, Zera Yacob, Amo, Olympe de Gouges, Du Bois ou Césaire (vie, idées clés, œuvres, citations, concepts), avec recherche et filtres par époque et tradition.
+- **Dialogue** : conversation en streaming avec chaque philosophe. Le persona s'appuie sur ses œuvres réelles, refuse d'inventer des citations, assume ses zones d'ombre et pousse l'élève à penser par lui-même. Cinq manières de dialoguer : conversation, maïeutique, contradiction, lecture commentée, oral noté. Les citations s'affichent en encadré avec leur référence précise.
+- **Mémoire des échanges** : chaque philosophe se souvient des voyages précédents avec toi (et de ce que tu as demandé aux autres) ; un court résumé part avec chaque question, désactivable.
+- **Le Cercle** : une phrase, autant de philosophes que voulu ; puis un second tour où ils se répondent nommément, et une « carte du cercle » dressée par le professeur.
+- **Agora** : deux philosophes débattent d'une question, en débat libre, en disputatio scolastique ou en interrogatoire ; tu interviens en modérateur et tu demandes une synthèse.
 - **Concepts** : 68 notions reliées aux penseurs qui les ont forgées.
 - **Frise** : toute l'histoire de la pensée d'un seul regard.
 - **Carnet** : rangs (de Curieux à Sage), points de sagesse, progression et pensées gardées. Tout est stocké dans le navigateur.
@@ -28,5 +30,6 @@ Ouvrir http://localhost:3000. Sans clé, toute l'application fonctionne sauf les
 
 - Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Motion.
 - `src/data/` : tout le contenu (philosophes, concepts, parcours). `npm run check:data` vérifie les liens entre eux.
-- `src/lib/persona.ts` : prompts des personas, de l'Agora et de la synthèse.
-- `src/app/api/dialogue` et `src/app/api/agora` : routes qui diffusent la réponse de Claude (`claude-opus-5-5` par défaut, réglable via `PHILOSOPHE_MODEL`) avec la réflexion adaptative et le repli automatique côté serveur en cas de refus.
+- `src/lib/persona.ts` : prompts des personas, de l'Agora, du Cercle et des synthèses ; `src/lib/modes.ts` : modes de dialogue et formats de débat ; `src/lib/requests.ts` : construction des requêtes, partagée par les routes et la version Artifact.
+- `src/data/philosophers-more.ts` : les nouvelles voix, la langue de pensée de chacun et ses grands interlocuteurs.
+- `src/app/api/dialogue`, `src/app/api/cercle` et `src/app/api/agora` : routes qui diffusent la réponse de Claude (`claude-opus-5-5` par défaut, réglable via `PHILOSOPHE_MODEL`) avec la réflexion adaptative et le repli automatique côté serveur en cas de refus.

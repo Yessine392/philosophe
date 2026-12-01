@@ -118,3 +118,8 @@ export function addNote(text: string, source: string) {
 export function removeNote(id: string) {
   updateProgress((p) => ({ ...p, notes: p.notes.filter((n) => n.id !== id) }));
 }
+
+/** Lecture ponctuelle, hors composant (mémoire des échanges). */
+export function getProgress(): Progress {
+  return read();
+}

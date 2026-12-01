@@ -49,6 +49,12 @@ function mdToHtml(text: string) {
           .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
           .replace(/_([^_\n]+)_/g, "<em>$1</em>");
       const lines = block.split("\n").filter((l) => l.trim());
+      if (lines.length && lines.every((l) => /^\s*>/.test(l))) {
+        const clean = lines.map((l) => l.replace(/^\s*>\s?/, ""));
+        const src = clean.filter((l) => /^[—–-]\s+/.test(l));
+        const body = clean.filter((l) => !/^[—–-]\s+/.test(l));
+        return `<figure><blockquote>${inline(body.join(" "))}</blockquote>${src.length ? `<figcaption>${inline(src.join(" "))}</figcaption>` : ""}</figure>`;
+      }
       if (lines.length && lines.every((l) => /^\s*[-•*]\s+/.test(l))) {
         return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-•*]\s+/, ""))}</li>`).join("")}</ul>`;
       }
@@ -70,7 +76,9 @@ function slugify(s: string) {
 }
 
 /** Toutes les réponses d'un cercle, dans un fichier HTML qui s'ouvre dans n'importe quel navigateur. */
-export function cercleHtml(asked: string, voices: { slug: string; raw: string }[]) {
+type DlVoice = { slug: string; raw: string; reply?: string; replyStatus?: string };
+
+export function cercleHtml(asked: string, voices: DlVoice[], synthesis?: string) {
   const answered = voices.filter((v) => sceneOf(v.raw).body.trim());
   const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const items = answered
@@ -83,6 +91,7 @@ export function cercleHtml(asked: string, voices: { slug: string; raw: string }[
   <h2>${esc(p.name)}</h2>
   <p class="meta">${esc(p.dates)} · ${esc(p.school)} · <em>${esc(painting.title)}</em></p>
   ${mdToHtml(sceneOf(v.raw).body)}
+  ${v.reply && v.replyStatus !== "erreur" ? `<aside><p class="n">Au second tour</p>${mdToHtml(sceneOf(v.reply).body)}</aside>` : ""}
 </article>`;
     })
     .join("\n");
@@ -109,6 +118,9 @@ article h2{font-weight:400;font-size:1.6rem;margin:.2rem 0}
 .n{font:.72rem system-ui,sans-serif;letter-spacing:.2em;color:#a07a2c;margin:0}
 .meta{font:.82rem system-ui,sans-serif;color:#7a7264;margin:0 0 1rem}
 em{color:#7d5a17}
+figure{margin:1.2rem 0;padding:.2rem 0 .2rem 1.1rem;border-left:2px solid #a07a2c}blockquote{margin:0;font-style:italic}figcaption{font:.8rem system-ui,sans-serif;color:#7a7264;margin-top:.3rem}
+aside{margin:1.2rem 0 0;padding:1rem 1.2rem;border-radius:12px;background:rgba(160,122,44,.08)}
+.carte{margin-top:3rem;padding:1.6rem;border:1px solid #d9ceb6;border-radius:16px}
 footer{margin-top:3rem;font:.8rem system-ui,sans-serif;color:#7a7264}
 @media (prefers-color-scheme:dark){body{background:#0b0b12;color:#e9e4d8}nav a{color:#d8cdb2;border-color:#3a3528}article{border-color:#2a2720}em{color:#e8c77a}}
 </style></head>
@@ -118,10 +130,11 @@ footer{margin-top:3rem;font:.8rem system-ui,sans-serif;color:#7a7264}
 <p class="date">${answered.length} réponse${answered.length > 1 ? "s" : ""} · ${date}</p>
 <nav>${toc}</nav>
 ${items}
+${synthesis ? `<section class="carte"><p class="eyebrow">Carte du cercle</p>${mdToHtml(synthesis)}</section>` : ""}
 <footer>Personnages incarnés par une IA (Claude) à partir des œuvres des philosophes : vérifie toujours dans les textes.</footer>
 </main></body></html>`;
 }
 
-export function downloadCercle(asked: string, voices: { slug: string; raw: string }[]) {
-  return downloadFile(`cercle-${slugify(asked)}.html`, cercleHtml(asked, voices));
+export function downloadCercle(asked: string, voices: DlVoice[], synthesis?: string) {
+  return downloadFile(`cercle-${slugify(asked)}.html`, cercleHtml(asked, voices, synthesis));
 }
