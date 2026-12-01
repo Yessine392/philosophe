@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { ranks, rankOf, removeNote, updateProgress, useProgress, xpOf } from "@/lib/progress";
+import { EMPTY_PROGRESS, ranks, rankOf, removeNote, streakOf, updateProgress, useProgress, xpOf } from "@/lib/progress";
+import { achievementsOf } from "@/lib/achievements";
+import { Award, Flame } from "lucide-react";
 import { philosopherBySlug } from "@/data/philosophers";
 import { paths, totalLessons } from "@/data/paths";
 import { Avatar } from "./Avatar";
@@ -16,9 +18,14 @@ export function Carnet() {
   const xp = xpOf(progress);
   const rank = rankOf(xp);
   const lessonsDone = Object.keys(progress.lessons).length;
+  const streak = streakOf(progress);
+  const achievements = achievementsOf(progress);
+  const unlocked = achievements.filter((a) => a.progress >= 1).length;
+  const exercisesDone = Object.keys(progress.exercises).length;
 
   const sourceLabel = (s: string) => {
     const p = philosopherBySlug[s];
+    if (s.startsWith("atelier/")) return { label: "Atelier · Dissertation", href: "/atelier?ex=dissertation", p: undefined };
     if (p) return { label: `Dialogue avec ${p.name}`, href: `/dialogue/${s}`, p };
     const [ps, ls] = s.split("/");
     const path = paths.find((x) => x.slug === ps);
@@ -52,9 +59,11 @@ export function Carnet() {
             ))}
           </div>
         </div>
-        <dl className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4">
+        <dl className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
           {[
             [`${lessonsDone}/${totalLessons}`, "leçons"],
+            [exercisesDone, "exercices pratiqués"],
+            [`${streak} j`, "série en cours"],
             [progress.met.length, "philosophes rencontrés"],
             [progress.messages, "questions posées"],
             [progress.debates, "débats arbitrés"],
@@ -66,6 +75,48 @@ export function Carnet() {
           ))}
         </dl>
       </div>
+
+      <section className="glass mt-6 rounded-[2rem] p-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="flex items-center gap-2 font-display text-2xl text-white">
+            <Award size={20} className="text-gold-300" /> Succès
+          </h2>
+          <span className="text-sm text-white/45">
+            {unlocked} / {achievements.length} obtenus
+          </span>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {achievements.map((a) => {
+            const done = a.progress >= 1;
+            return (
+              <div
+                key={a.id}
+                className={`rounded-2xl border p-4 transition ${done ? "border-gold-300/40 bg-gold-300/[0.07]" : "border-white/[0.07]"}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className={`font-display text-lg ${done ? "text-gold-200" : "text-white/80"}`}>
+                    {done ? "✦ " : ""}
+                    {a.title}
+                  </p>
+                  {!done && <span className="text-xs text-white/35">{Math.round(a.progress * 100)} %</span>}
+                </div>
+                <p className="mt-1 text-sm text-white/45">{a.hint}</p>
+                {!done && (
+                  <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-gold-300/70" style={{ width: `${a.progress * 100}%` }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <Link
+          href="/atelier"
+          className="mt-6 inline-flex items-center gap-2 text-sm text-gold-200/80 underline-offset-4 hover:underline"
+        >
+          <Flame size={14} /> S&apos;entraîner à l&apos;Atelier
+        </Link>
+      </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="glass rounded-[2rem] p-8">
@@ -145,7 +196,7 @@ export function Carnet() {
             Effacer toute ta progression et ton carnet ?{" "}
             <button
               onClick={() => {
-                updateProgress(() => ({ lessons: {}, met: [], messages: 0, debates: 0, notes: [] }));
+                updateProgress(() => EMPTY_PROGRESS);
                 setConfirming(false);
               }}
               className="ml-2 text-rose-300 hover:text-rose-200"

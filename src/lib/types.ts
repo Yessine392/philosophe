@@ -61,6 +61,8 @@ export interface Lesson {
   keyIdeas: string[];
   meditation: string;
   quiz: QuizQuestion[];
+  /** Notions du lexique abordées dans la leçon (slugs de concepts). */
+  concepts?: string[];
 }
 
 export interface Path {
@@ -70,6 +72,8 @@ export interface Path {
   description: string;
   hue: number;
   icon: string;
+  /** « histoire » : traversée chronologique ; « question » : grande question transversale. */
+  kind?: "histoire" | "question";
   lessons: Lesson[];
 }
 

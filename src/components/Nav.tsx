@@ -9,6 +9,7 @@ import { useHistory } from "@/lib/history";
 
 const links = [
   { href: "/parcours", label: "Parcours" },
+  { href: "/atelier", label: "Atelier" },
   { href: "/philosophes", label: "Philosophes" },
   { href: "/cercle", label: "Cercle" },
   { href: "/agora", label: "Agora" },
