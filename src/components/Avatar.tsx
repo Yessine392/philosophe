@@ -9,6 +9,21 @@ function initials(name: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+const raysCache = new Map<number, string>();
+/** Les rayons en un seul tracé : bien moins de nœuds SVG à hydrater qu'une ligne par rayon. */
+function raysPath(n: number) {
+  let d = raysCache.get(n);
+  if (!d) {
+    d = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      const f = (r: number) => `${(50 + Math.cos(a) * r).toFixed(2)} ${(50 + Math.sin(a) * r).toFixed(2)}`;
+      return `M${f(30)}L${f(44)}`;
+    }).join("");
+    raysCache.set(n, d);
+  }
+  return d;
+}
+
 /** Portrait génératif : un médaillon unique pour chaque philosophe. */
 export function Avatar({
   philosopher,
@@ -45,20 +60,7 @@ export function Avatar({
         </linearGradient>
       </defs>
       <circle cx="50" cy="50" r="48" fill={`url(#${id}-g)`} />
-      <g opacity="0.22" stroke="#fff" strokeWidth="0.6">
-        {Array.from({ length: rays }).map((_, i) => {
-          const a = (i / rays) * Math.PI * 2;
-          return (
-            <line
-              key={i}
-              x1={50 + Math.cos(a) * 30}
-              y1={50 + Math.sin(a) * 30}
-              x2={50 + Math.cos(a) * 44}
-              y2={50 + Math.sin(a) * 44}
-            />
-          );
-        })}
-      </g>
+      <path d={raysPath(rays)} opacity="0.22" stroke="#fff" strokeWidth="0.6" />
       <circle cx="50" cy="50" r="47" fill="none" stroke={`url(#${id}-r)`} strokeWidth="2" />
       <circle cx="50" cy="50" r="29" fill="rgb(6 6 11 / 0.35)" stroke="rgb(255 255 255 / 0.25)" strokeWidth="0.6" />
       <text

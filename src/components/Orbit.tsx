@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { philosopherBySlug } from "@/data/philosophers";
 import { Avatar } from "./Avatar";
 
@@ -11,8 +12,24 @@ const rings = [
 ];
 
 export function Orbit() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
+
+  // Les orbites cessent de tourner hors de l'écran : moins de travail pour le processeur et la batterie.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "80px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <div className="pointer-events-none relative mx-auto aspect-square w-[min(92vw,700px)] select-none">
+    <div
+      ref={ref}
+      data-paused={visible ? undefined : ""}
+      className="orbit pointer-events-none relative mx-auto aspect-square w-[min(92vw,700px)] select-none"
+    >
       <div className="absolute inset-0 grid place-items-center">
         <div className="h-40 w-40 rounded-full bg-[radial-gradient(circle_at_35%_30%,#fff6df,#e0b866_35%,#7c5cff33_70%,transparent_72%)] blur-[1px] animate-float" />
         <div className="absolute h-72 w-72 rounded-full bg-gold-300/10 blur-3xl" />
@@ -27,7 +44,7 @@ export function Orbit() {
               style={{ width: `${pct * 2}%`, height: `${pct * 2}%` }}
             />
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 will-change-transform"
               style={{ animation: `orbit ${ring.dur}s linear infinite${reverse ? " reverse" : ""}` }}
             >
               {ring.slugs.map((slug, i) => {
@@ -43,6 +60,7 @@ export function Orbit() {
                     <div style={{ animation: `orbit ${ring.dur}s linear infinite${reverse ? "" : " reverse"}` }}>
                       <Link
                         href={`/philosophes/${slug}`}
+                        aria-label={p.name}
                         className="pointer-events-auto block scale-75 rounded-full shadow-[0_0_40px_-8px] shadow-gold-300/40 transition hover:scale-110 sm:scale-100"
                         title={p.name}
                       >

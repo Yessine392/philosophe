@@ -5,6 +5,9 @@ import { installSampleBridge } from "./sample-bridge";
 import { NotFoundError } from "./shims/navigation";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { MobileTabBar } from "@/components/MobileTabBar";
+import { CommandPalette } from "@/components/CommandPalette";
+import { Ambient } from "@/components/Ambient";
 import Home from "@/app/page";
 import NotFound from "@/app/not-found";
 import ParcoursPage from "@/app/parcours/page";
@@ -84,15 +87,18 @@ function App() {
   return (
     <>
       <div className="cosmos" aria-hidden />
+      <Ambient />
       <Nav />
       <main className="flex-1">
         {view && (
           <Boundary key={view.key}>
-            <div key={view.key}>{view.node}</div>
+            <div key={view.key} className="page-enter">{view.node}</div>
           </Boundary>
         )}
       </main>
       <Footer />
+      <MobileTabBar />
+      <CommandPalette />
     </>
   );
 }

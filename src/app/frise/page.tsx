@@ -33,7 +33,7 @@ export default function Page() {
               <Reveal>
                 <div className="sticky top-24 z-10 mb-8 flex md:justify-center">
                   <div className="glass ml-14 max-w-[calc(100%_-_3.5rem)] rounded-3xl px-5 py-2 md:ml-0 md:max-w-none md:rounded-full">
-                    <span className="font-display text-lg text-white">{era.name}</span>
+                    <h2 className="inline font-display text-lg text-white">{era.name}</h2>
                     <span className="ml-3 text-xs tracking-wider text-white/45 uppercase">{era.range}</span>
                   </div>
                 </div>
