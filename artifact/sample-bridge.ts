@@ -1,5 +1,6 @@
 /** Remplace les routes /api/* par le Claude du visiteur (capacité « sample » de l'Artifact). */
 import { getPhilosopher } from "@/data/philosophers";
+import { correctorSystemPrompt, draftMessage } from "@/lib/atelierPrompt";
 import { agoraSystemPrompt, circleSystemPrompt, dialogueSystemPrompt, synthesisSystemPrompt } from "@/lib/persona";
 
 type Turn = { role: "user" | "assistant"; content: string };
@@ -137,6 +138,11 @@ export function installSampleBridge() {
   const original = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url === "/api/atelier") {
+      const message = draftMessage(JSON.parse(String(init?.body ?? "{}")));
+      if (!message) return json(400, "Écris au moins une problématique ou un plan avant de demander une relecture.");
+      return streamFrom(withSystem(correctorSystemPrompt, [{ role: "user", content: message }]), init?.signal);
+    }
     if (url === "/api/dialogue" || url === "/api/agora") {
       const body = JSON.parse(String(init?.body ?? "{}"));
       return url === "/api/dialogue" ? dialogue(body, init?.signal) : agora(body, init?.signal);

@@ -8,6 +8,7 @@ import { Quiz } from "@/components/Quiz";
 import { Meditation } from "@/components/Meditation";
 import { getLesson, paths } from "@/data/paths";
 import { philosopherBySlug } from "@/data/philosophers";
+import { conceptBySlug } from "@/data/concepts";
 
 export function generateStaticParams() {
   return paths.flatMap((p) => p.lessons.map((l) => ({ path: p.slug, lesson: l.slug })));
@@ -69,6 +70,25 @@ export default async function Page(props: PageProps<"/parcours/[path]/[lesson]">
               </li>
             ))}
           </ul>
+          {lesson.concepts && lesson.concepts.length > 0 && (
+            <div className="mt-7 border-t border-white/[0.07] pt-6">
+              <p className="text-xs tracking-[0.3em] text-white/40 uppercase">Notions du lexique</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {lesson.concepts
+                  .filter((c) => conceptBySlug[c])
+                  .map((c) => (
+                    <Link
+                      key={c}
+                      href={`/concepts#${c}`}
+                      title={conceptBySlug[c].short}
+                      className="rounded-full border border-gold-300/25 bg-gold-300/[0.06] px-3.5 py-1.5 text-sm text-gold-200 transition hover:border-gold-300/60"
+                    >
+                      {conceptBySlug[c].name}
+                    </Link>
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       </Reveal>
 

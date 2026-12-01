@@ -16,7 +16,7 @@ const pillars = [
   {
     icon: BookOpen,
     title: "Des parcours",
-    text: `${paths.length} parcours, ${totalLessons} leçons, de Milet à Saint-Germain-des-Prés, de Lu à Kyōto. Chaque leçon se termine par un quiz et une méditation.`,
+    text: `${paths.length} parcours, ${totalLessons} leçons, de Milet à Saint-Germain-des-Prés, de Lu à Kyōto. Chaque leçon se termine par un quiz et une méditation, et l'Atelier t'entraîne chaque jour.`,
     href: "/parcours",
     cta: "Commencer à apprendre",
   },

@@ -5,8 +5,11 @@ import { motion, AnimatePresence } from "motion/react";
 import { Check, RotateCcw, X } from "lucide-react";
 import type { QuizQuestion } from "@/lib/types";
 import { recordLesson, useProgress } from "@/lib/progress";
+import { rng, seedOf, shuffleOptions } from "@/lib/atelier";
 
-export function Quiz({ questions, lessonKey }: { questions: QuizQuestion[]; lessonKey: string }) {
+export function Quiz({ questions: raw, lessonKey }: { questions: QuizQuestion[]; lessonKey: string }) {
+  // Ordre des réponses mélangé, mais stable (même graine côté serveur et client).
+  const [questions] = useState(() => raw.map((q) => shuffleOptions(q, rng(seedOf(q.q)))));
   const progress = useProgress();
   const best = progress.lessons[lessonKey];
   const [answers, setAnswers] = useState<(number | null)[]>(questions.map(() => null));

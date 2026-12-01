@@ -1,6 +1,7 @@
 import type { Path } from "@/lib/types";
+import { questionPaths } from "./paths-questions";
 
-export const paths: Path[] = [
+const historyPaths: Path[] = [
   {
     slug: "naissance-de-la-philosophie",
     title: "La naissance de la philosophie",
@@ -1107,6 +1108,12 @@ export const paths: Path[] = [
       },
     ],
   },
+];
+
+/** Les parcours chronologiques d'abord, puis les grandes questions. */
+export const paths: Path[] = [
+  ...historyPaths.map((p) => ({ ...p, kind: p.kind ?? ("histoire" as const) })),
+  ...questionPaths,
 ];
 
 export const pathBySlug = Object.fromEntries(paths.map((p) => [p.slug, p])) as Record<string, Path>;

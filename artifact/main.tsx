@@ -20,6 +20,7 @@ import HistoriquePage from "@/app/historique/page";
 import ConceptsPage from "@/app/concepts/page";
 import FrisePage from "@/app/frise/page";
 import CarnetPage from "@/app/carnet/page";
+import AtelierPage from "@/app/atelier/page";
 
 installSampleBridge();
 
@@ -40,6 +41,7 @@ const pages: Record<string, AnyPage> = {
   concepts: ConceptsPage,
   frise: FrisePage,
   carnet: CarnetPage,
+  atelier: AtelierPage,
 };
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
