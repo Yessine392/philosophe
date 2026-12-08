@@ -10,6 +10,7 @@ import type { Theme } from "@/data/bibliotheque/themes";
 import type { DialogueMode } from "@/lib/modes";
 import type { Philosopher } from "@/lib/types";
 import {
+  theme,
   conceptsFor,
   contradictorOn,
   detectThemes,
@@ -19,6 +20,8 @@ import {
   quotesFor,
   themesOf,
 } from "./knowledge";
+import { exercices } from "@/data/bibliotheque/exercices";
+import { detectSchema, schemas, type Schema } from "./schemas";
 import { cap, firstSentence, hash, normalize, overlap, rng, uncap, words } from "./text";
 
 export type Turn = { role: "user" | "assistant"; content: string };
@@ -97,7 +100,12 @@ function voyage(p: Philosopher, turns: Turn[]): string {
   const r = rng(`${p.slug}|${turns.length}|${last}`);
   const t0 = themeOfConversation(turns, intent === "explique" || intent === "exemple");
   // Parmi les thèmes de la question, préférer celui sur lequel ce philosophe a vraiment parlé.
-  const t = detectThemes(last).map((x) => x.theme).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t0;
+  const followUp = intent === "explique" || intent === "exemple";
+  let t = followUp ? t0 : (detectThemes(last).map((x) => x.theme).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t0);
+  // Une confidence : chercher, chez ce philosophe, ce qui console ou aide à vivre.
+  if (detectSchema(last, 1) === "vecu" && !(t && positionOf(p.slug, t.id))) {
+    t = ["souffrance", "emotions", "bonheur", "sens", "autrui", "desir"].map((id) => theme(id)).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t;
+  }
   const parts: string[] = [];
   let motifs: string[] = t?.motifs.slice(0, 2) ?? ["lumiere"];
 
@@ -174,19 +182,32 @@ function voyage(p: Philosopher, turns: Turn[]): string {
     return scene(motifs) + parts.join("\n\n");
   }
 
+  // Le schéma de la question décide de la démarche ; le thème fournit la matière.
+  const found = detectThemes(last).map((x) => x.theme);
+  const t2 = found.find((x) => x.id !== t?.id);
+  const schemaId = detectSchema(last, t && t2 ? 2 : t ? 1 : 0);
+  const sc = schemas[schemaId];
+  const la = t?.label ?? "ta question";
+  const lb = t2?.label;
+  const lensUsed = turns.some((x) => x.role === "assistant" && sc.lens && x.content.includes(sc.lens.slice(0, 40)));
+
   // Ouverture
-  if (isStatement && r.next() < 0.6) parts.push(r.pick(STATEMENT_OPENERS)(echo(last, 120)));
+  if (sc.openers.length && (schemaId !== "these" || r.next() < 0.5)) parts.push(cap(r.pick(sc.openers)(la, lb)));
+  else if (isStatement) parts.push(r.pick(STATEMENT_OPENERS)(echo(last, 120)));
   else if (t && pos && !used(turns, pos)) parts.push(r.pick(OPENERS)(t.label));
 
+  // La forme de la question, dite une fois : c'est elle qui apprend à penser.
+  if (sc.lens && !lensUsed && schemaId !== "vecu") parts.push(`Remarque la forme de ta question : c'est ${sc.label}. ${sc.lens}`);
+
   if (pos && !used(turns, pos)) {
-    parts.push(pos);
+    parts.push(schemaId === "relation" || schemaId === "vecu" ? firstTwo(pos) : pos);
   } else if (ideas.length && t && overlap(words(last), words(ideas[0])) === 0) {
     // Pas de position connue sur ce thème : le dire, puis partir de sa pensée et passer la parole.
     parts.push(`Sur ${t.label}, je n'ai rien écrit directement, et je ne veux pas te faire croire le contraire. Mais voici d'où je partirais : ${uncap(ideas[0])}`);
     const vis = contradictorOn(p, t.id, hash(last));
-    if (vis && !used(turns, vis.text)) {
+    if (vis && positionOf(vis.who.slug, t.id) && !used(turns, vis.text)) {
       parts.push(`Si tu veux une réponse plus directe, interroge ${vis.who.name}, qui en a parlé. En substance : ${uncap(firstSentence(vis.text, 260))}`);
-      parts.push(closingQuestion(t, p, r, turns));
+      parts.push(schemaQuestion(sc, la, lb, r) ?? closingQuestion(t, p, r, turns));
       return scene(motifs) + parts.join("\n\n");
     }
   } else if (ideas.length) {
@@ -201,32 +222,57 @@ function voyage(p: Philosopher, turns: Turn[]): string {
     else parts.push(`Je t'ai dit l'essentiel de ce que je pense. Maintenant, c'est ta pensée qui m'intéresse.`);
   }
 
+  // Deux notions en rapport : la seconde a aussi droit à sa réponse.
+  if (schemaId === "relation" && t2) {
+    const pos2 = positionOf(p.slug, t2.id);
+    if (pos2 && !used(turns, pos2)) parts.push(`Et sur ${t2.label} : ${uncap(firstTwo(pos2))} Tiens les deux ensemble, et le lien apparaît.`);
+    else {
+      const v2 = contradictorOn(p, t2.id, hash(last) + 1);
+      if (v2 && !used(turns, v2.text)) parts.push(`Sur ${t2.label}, c'est ${v2.who.name} qu'il faudrait entendre. En substance : ${uncap(firstSentence(v2.text, 220))}`);
+    }
+  }
+
   // Une citation attestée, une fois de temps en temps et jamais deux fois.
   const said = normalize(parts.join(" "));
   const q = quotesFor(p, last).find((x) => !used(turns, x.text) && !said.includes(normalize(x.text).slice(0, 30)));
-  if (q && (intent === "citation" || r.next() < 0.45)) parts.push(quoteBlock(q));
+  const long = parts.join(" ").split(/\s+/).length > 150;
+  if (q && (intent === "citation" || (!long && r.next() < 0.45))) parts.push(quoteBlock(q));
 
-  // Un vis-à-vis, ou une distinction, ou une expérience de pensée.
+  // Chemin ou vie personnelle : un exercice concret.
+  const practice = t ? exercices[t.id]?.find((x) => !used(turns, x)) : undefined;
+  if ((schemaId === "moyen" || schemaId === "vecu") && practice) {
+    parts.push(`**Un exercice pour cette semaine** : ${practice}`);
+    parts.push(schemaQuestion(sc, la, lb, r) ?? closingQuestion(t, p, r, turns));
+    return scene(motifs) + parts.join("\n\n");
+  }
+
+  // Un vis-à-vis, ou une distinction, ou une expérience de pensée (sauf si la réponse est déjà dense).
   const roll = r.next();
   const vis = contradictorOn(p, t?.id, hash(last));
-  if (vis && roll < 0.35 && !used(turns, vis.text)) {
+  if (long || schemaId === "relation") {
+    // assez dit
+  } else if (vis && roll < 0.35 && !used(turns, vis.text)) {
     parts.push(
       `${r.pick(["Écoute aussi", "Mets en regard la voix de", "Confronte-moi à"])} ${vis.who.name}. En substance : ${uncap(firstSentence(vis.text, 240))} ${r.pick(["Je te laisse arbitrer.", "À toi de peser nos deux voix.", "Garde nos deux réponses en tête."])}`,
     );
-  } else if (t && roll < 0.7) {
+  } else if (t && roll < 0.7 && lensUsed) {
     parts.push(`Fais une distinction : ${r.pick(t.distinctions)}.`);
-  } else if (t) {
+  } else if (t && roll >= 0.7) {
     parts.push(`Une expérience de pensée : ${uncap(r.pick(t.examples))}`);
     return scene(motifs) + parts.join("\n\n");
-  } else if (!pos) {
+  } else if (!pos && !t) {
     const c = conceptsFor(p)[0];
     if (c) parts.push(`Si tu veux aller plus loin, regarde ce que j'appelle **${c.name}** : ${uncap(c.short)}`);
   }
 
   if (!t && !ideas.length) parts.push(`Je ne suis pas sûr d'avoir saisi ce que tu cherches. Reformule, ou demande-moi par exemple : « ${r.pick(p.starters)} »`);
-  else parts.push(closingQuestion(t, p, r, turns));
+  else parts.push((r.next() < 0.6 ? schemaQuestion(sc, la, lb, r) : undefined) ?? closingQuestion(t, p, r, turns));
 
   return scene(motifs) + parts.join("\n\n");
+}
+
+function schemaQuestion(sc: Schema, a: string, b: string | undefined, r: ReturnType<typeof rng>): string | undefined {
+  return sc.questions.length ? r.pick(sc.questions)(a, b) : undefined;
 }
 
 /** Maïeutique : aucune thèse, une question à la fois. */
@@ -520,7 +566,9 @@ export function offlineCircleMap(asked: string, slugs: string[]): string {
   for (const a of ps)
     for (const b of ps)
       if (!near && a !== b && a.tradition !== b.tradition && a.concepts.some((c) => b.concepts.includes(c))) near = [a, b];
+  const sc = schemas[detectSchema(asked, detectThemes(asked).length >= 2 ? 2 : 1)];
   const lines = [
+    sc.lens ? `**La forme de ta phrase** : c'est ${sc.label}. ${firstSentence(sc.lens, 240)}` : "",
     `**Les familles de réponses**\n${families}`,
     far ? `**La ligne de fracture** : entre ${far[0].name} et ${far[1].name}. ${far[0].name} part de ceci : ${uncap(far[0].tagline)} ${far[1].name}, de cela : ${uncap(far[1].tagline)} Ils ne posent pas la même question, parce qu'ils ne partent ni de la même époque ni des mêmes présupposés.` : "",
     near ? `**Un accord inattendu** : ${near[0].name} et ${near[1].name}, que tout sépare, se retrouvent sur la notion de **${conceptBySlug[near[0].concepts.find((c) => near![1].concepts.includes(c))!]?.name ?? "l'essentiel"}**.` : "",

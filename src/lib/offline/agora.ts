@@ -3,6 +3,7 @@ import { philosopherBySlug, philosophers } from "@/data/philosophers";
 import type { AgoraFormat } from "@/lib/modes";
 import type { Philosopher } from "@/lib/types";
 import { conceptsFor, detectThemes, ideasFor, positionOf, themesOf, voicesOn } from "./knowledge";
+import { detectSchema, schemas } from "./schemas";
 import { firstSentence, normalize, overlap, rng, uncap, words } from "./text";
 
 type Entry = { speaker: string; text: string };
@@ -101,7 +102,9 @@ function synthesis(a: Philosopher, b: Philosopher, topic: string, transcript: En
   const turns = transcript.filter((e) => e.speaker === a.slug || e.speaker === b.slug).length;
   const studentTurns = transcript.filter((e) => e.speaker !== a.slug && e.speaker !== b.slug).length;
   const third = t ? voicesOn(t.id).find((p) => p.slug !== a.slug && p.slug !== b.slug) : undefined;
+  const sc = schemas[detectSchema(topic, detectThemes(topic).length >= 2 ? 2 : 1)];
   return [
+    ...(sc.lens ? [`**La forme de la question** : c'est ${sc.label}. ${firstSentence(sc.lens, 260)}`] : []),
     `**Les thèses**\n- **${a.name}** : ${thesis(a)}\n- **${b.name}** : ${thesis(b)}`,
     `**Le désaccord** : ${sameEra ? `presque contemporains, ils ne partent pourtant pas des mêmes principes` : `ils ne parlent pas depuis le même monde`} (${a.name} : ${a.school} ; ${b.name} : ${b.school}). Pour le premier, ${uncap(a.tagline)} Pour le second, ${uncap(b.tagline)} Leur désaccord sur « ${topic} » vient de là : de ce qu'ils tiennent pour premier.`,
     shared.length
@@ -185,9 +188,25 @@ export function offlineAtelier(d: { subject: string; terms?: string; problem?: s
     : "- Cherche dans le lexique une notion liée au sujet, et un auteur qui l'a pensée.";
   const example = t ? `\n- Un exemple à travailler : ${t.examples[0]}` : "";
 
+  // Le type de sujet commande la méthode.
+  const schemaId = detectSchema(subject.includes("?") ? subject : `${subject} ?`, detectThemes(subject).length >= 2 ? 2 : 1);
+  const sc = schemas[schemaId];
+  const all = normalize(`${terms} ${problem} ${plan}`);
+  const checks: Partial<Record<typeof schemaId, [RegExp, string]>> = {
+    possibilite: [/\b(droit|legitim|permis|capable|fait|possible)\b/, "Ton travail ne distingue pas encore le fait (est-ce possible ?) et le droit (est-ce légitime ?) : c'est la clé d'un sujet « Peut-on ».",],
+    devoir: [/\b(necessit|devoir|oblig|utile|moyen|fin|morale)\w*/, "Dis au nom de quoi « il faut » : nécessité, utilité ou devoir moral. C'est le cœur d'un sujet « Faut-il »."],
+    definition: [/\b(contre-exemple|contre exemple|definition|definir|distingu)\w*/, "Pour un sujet de définition, propose une définition puis éprouve-la par un contre-exemple."],
+    relation: [/\b(condition|obstacle|consequence|lien|rapport|sans)\b/, "Ton sujet met deux notions en rapport : dis si l'une est la condition, l'obstacle ou la conséquence de l'autre."],
+    cause: [/\b(cause|raison|fin|justifi|expliqu)\w*/, "Pour un sujet « Pourquoi », distingue la cause (ce qui explique) et la raison (ce qui justifie)."],
+    alternative: [/\b(troisieme|depass|ni l'un|les deux)\w*/, "Ton sujet est une alternative : interroge-la elle-même, et cherche si une troisième voie la dépasse."],
+  };
+  const check = checks[schemaId];
+  if (check && (problem || plan) && !check[0].test(all)) advice.push({ prio: 4.5, text: check[1] });
+
   advice.sort((a, b) => b.prio - a.prio);
   return [
     `**Ce qui est réussi** : ${good.length ? good.slice(0, 2).join(" ") : "tu t'es lancé, et c'est le plus difficile. Il y a de la matière à travailler."}`,
+    ...(sc.method ? [`**Le type de sujet** : c'est ${sc.label}. ${sc.method} Le piège à éviter : ${sc.trap}.`] : []),
     `**La problématique** : ${problemText}`,
     `**Le plan** : ${planText}`,
     `**Pistes**\n${pistes}${example}`,

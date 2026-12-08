@@ -86,3 +86,14 @@ export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 /** Met une minuscule à la première lettre, sauf sigle ou nom propre probable. */
 const PROPER = /^(Dieu|Logos|Tao|État|Zeus|Socrate|Platon|Aristote|Brahman|Atman|Bouddha|Allah|Christ|Jésus|Église|Europe|Occident|Orient|Dasein|Léviathan|Sisyphe|Abraham|Hayy|[A-ZÀ-Ý]{2,})\b/;
 export const uncap = (s: string) => (s && /^[A-ZÀ-Ý]['’a-zà-ÿ ]/.test(s) && !PROPER.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
+/** Contractions françaises oubliées par l'assemblage des phrases (« de le travail » → « du travail »). */
+export function fixFrench(s: string): string {
+  return s
+    .replace(/\bde le (?=[^aeiouyhéèêàâîôû])/gi, (m) => (m[0] === "D" ? "Du " : "du "))
+    .replace(/\bde les\b/gi, (m) => (m[0] === "D" ? "Des" : "des"))
+    .replace(/\bà le (?=[^aeiouyhéèêàâîôû])/gi, (m) => (m[0] === "À" ? "Au " : "au "))
+    .replace(/\bà les\b/gi, (m) => (m[0] === "À" ? "Aux" : "aux"))
+    .replace(/\bde ([aeiouyéèêàâîôû])/gi, (m, v) => `${m[0] === "D" ? "D" : "d"}'${v}`)
+    .replace(/\bque ([aeiouyéèêàâîôû])/gi, (m, v) => `${m[0] === "Q" ? "Q" : "q"}u'${v}`);
+}

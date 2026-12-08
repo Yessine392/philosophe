@@ -153,7 +153,7 @@ export const themes: Theme[] = [
   {
     id: "connaissance",
     label: "la connaissance",
-    stems: ["connai", "connais", "savoir", "sais", "science", "scientif", "experien", "raison", "rationn", "sens", "percep", "prouv", "preuve", "apprend", "intellig", "comprend", "idee", "pensee", "penser"],
+    stems: ["connai", "connais", "savoir", "sais", "science", "scientif", "experien", "raison", "rationn", "percep", "prouv", "preuve", "apprend", "intellig", "comprend", "idee", "pensee", "penser"],
     motifs: ["lumiere", "etoiles", "aube"],
     concepts: ["empirisme", "tabula-rasa", "induction", "phenomene", "doute", "idees"],
     distinctions: [
@@ -195,7 +195,7 @@ export const themes: Theme[] = [
   {
     id: "politique",
     label: "le pouvoir et la cité",
-    stems: ["politi", "pouvoir", "etat", "gouvern", "democrat", "tyran", "dictat", "souverain", "peuple", "citoyen", "cite", "societ", "revolut", "anarch", "republi", "vote", "nation", "autorit", "obeissan", "domina"],
+    stems: ["politi", "pouvoir", "etat", "obeir aux lois", "les lois", "gouvern", "democrat", "tyran", "dictat", "souverain", "peuple", "citoyen", "cite", "societ", "revolut", "anarch", "republi", "vote", "nation", "autorit", "obeissan", "domina"],
     motifs: ["feu", "tempete", "soleil"],
     concepts: ["pouvoir", "contrat-social", "etat-de-nature", "volonte-generale", "virtu", "asabiyya"],
     distinctions: [
@@ -254,7 +254,7 @@ export const themes: Theme[] = [
   {
     id: "temps",
     label: "le temps",
-    stems: ["temps", "passe", "present", "avenir", "futur", "instant", "duree", "eternel", "memoir", "souvenir", "oubli", "attente", "vitesse", "change", "changement", "devenir", "impermanen"],
+    stems: ["temps", "passe", "present", "avenir", "futur", "instant", "duree", "eternel", "memoir", "souvenir", "oubli", "attente", "vitesse", "changement", "impermanen"],
     motifs: ["aube", "brume", "etoiles"],
     concepts: ["temps", "duree", "devenir", "impermanence", "eternel-retour"],
     distinctions: [
@@ -274,7 +274,7 @@ export const themes: Theme[] = [
   {
     id: "soi",
     label: "le moi et la conscience",
-    stems: ["moi", "conscien", "identit", "personn", "esprit", "ame", "inconscien", "sujet", "individu", "ego", "corps", "cerveau", "introspec", "connais-toi"],
+    stems: ["moi", "soi", "soi-meme", "devenir soi", "conscien", "identit", "personn", "esprit", "ame", "inconscien", "sujet", "individu", "ego", "corps", "cerveau", "introspec", "connais-toi"],
     motifs: ["lumiere", "ombres", "lune"],
     concepts: ["soi", "cogito", "ame", "conatus", "existence"],
     distinctions: [
@@ -355,7 +355,7 @@ export const themes: Theme[] = [
   {
     id: "nature",
     label: "la nature",
-    stems: ["nature", "naturel", "animal", "animaux", "bete", "vivant", "vie", "ecolog", "planete", "environn", "monde", "univers", "cosmos", "foret", "arbre", "climat"],
+    stems: ["nature", "naturel", "vivant", "vie", "ecolog", "planete", "environn", "monde", "univers", "cosmos", "foret", "arbre", "climat"],
     motifs: ["soleil", "vent", "mer"],
     concepts: ["nature", "tao", "wu-wei", "conatus", "causes"],
     distinctions: [
@@ -435,7 +435,7 @@ export const themes: Theme[] = [
   {
     id: "sens",
     label: "le sens de la vie",
-    stems: ["sens", "absurd", "exist", "vivre", "vie", "raison", "but", "pourquoi", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
+    stems: ["sens de la vie", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
     motifs: ["etoiles", "mer", "aube"],
     concepts: ["absurde", "existence", "nihilisme", "revolte", "choix"],
     distinctions: [
@@ -523,6 +523,247 @@ export const themes: Theme[] = [
     questions: [
       "Ce que l'on appelle « nature féminine » est-il naturel, ou appris ?",
       "Une égalité inscrite dans la loi suffit-elle à l'égalité réelle ?",
+    ],
+  },
+  {
+    id: "histoire",
+    label: "l'histoire",
+    stems: ["histoir", "historiq", "passe des", "progres", "civilisat", "epoque", "siecle", "decadenc", "revolution", "memoire collect", "tradition", "heritage", "avenir de l'humanite"],
+    motifs: ["ombres", "aube", "tempete"],
+    concepts: ["histoire", "dialectique", "asabiyya", "lumieres"],
+    distinctions: [
+      "l'histoire vécue par les hommes et l'histoire racontée par les historiens",
+      "le progrès des techniques et le progrès des mœurs",
+      "un sens de l'histoire comme direction et comme signification",
+    ],
+    examples: [
+      "Si tu étais né mille ans plus tôt, penserais-tu ce que tu penses ? Qu'est-ce qui, en toi, vient de ton époque ?",
+      "Les vainqueurs écrivent l'histoire : peut-on alors connaître le passé tel qu'il fut ?",
+    ],
+    questions: [
+      "L'histoire a-t-elle un sens, ou n'est-elle qu'une suite d'accidents ?",
+      "Les hommes font-ils l'histoire, ou l'histoire fait-elle les hommes ?",
+      "Peut-on tirer des leçons de l'histoire ?",
+    ],
+  },
+  {
+    id: "corps",
+    label: "le corps",
+    stems: ["corps", "corporel", "sante", "malad", "physique", "chair", "sensation", "sexualit", "beaute physique", "sport", "nourritur", "manger", "vieillir", "handicap"],
+    motifs: ["soleil", "lumiere"],
+    concepts: ["ame", "phenomene", "conatus"],
+    distinctions: [
+      "le corps que j'ai, comme un objet, et le corps que je suis, comme un sujet",
+      "le corps-machine, que la science explique, et le corps vécu, par lequel j'ai un monde",
+    ],
+    examples: [
+      "Quand ta main droite touche ta main gauche, laquelle touche, laquelle est touchée ?",
+      "Si l'on pouvait transférer ta mémoire dans un autre corps, serait-ce encore toi ?",
+    ],
+    questions: [
+      "Ton corps est-il un instrument, ou est-il toi ?",
+      "Le corps est-il un obstacle pour la pensée, ou sa condition ?",
+      "Que sait ton corps que ta pensée ignore ?",
+    ],
+  },
+  {
+    id: "sagesse",
+    label: "la sagesse et la philosophie",
+    stems: ["sagesse", "sage", "philosoph", "philosophe", "penser", "reflechir", "reflexion", "mediter", "meditat", "contempl", "ignoranc", "curiosit", "etonn"],
+    motifs: ["lumiere", "aube", "etoiles"],
+    concepts: ["maieutique", "ironie", "doute", "logos", "vertu"],
+    distinctions: [
+      "le savoir, que l'on accumule, et la sagesse, qui sait ce qu'il faut en faire",
+      "la philosophie comme théorie et la philosophie comme manière de vivre",
+    ],
+    examples: [
+      "Imagine quelqu'un qui saurait tout ce qu'il y a dans les livres et ne serait pas plus heureux ni plus juste : serait-il sage ?",
+      "Un enfant qui demande sans fin « pourquoi ? » fait-il de la philosophie ?",
+    ],
+    questions: [
+      "Qu'est-ce qui distingue un sage d'un savant ?",
+      "La philosophie doit-elle changer ta vie, ou seulement tes idées ?",
+      "Faut-il s'étonner pour commencer à penser ?",
+    ],
+  },
+  {
+    id: "mal",
+    label: "le mal",
+    stems: ["le mal", "du mal", "mechancet", "mechant", "cruaut", "cruel", "crime", "criminel", "pervers", "diabl", "demon", "peche", "faute", "monstr", "barbar", "genocid", "theodic"],
+    motifs: ["ombres", "nuit", "tempete"],
+    concepts: ["mal", "banalite-du-mal", "volonte"],
+    distinctions: [
+      "le mal que l'on subit (la souffrance, le malheur) et le mal que l'on commet (la faute)",
+      "le mal radical, voulu pour lui-même, et le mal banal, commis sans penser",
+    ],
+    examples: [
+      "Un homme ordinaire signe des papiers qui envoient des milliers de gens à la mort, sans haine, par zèle : est-il méchant ?",
+      "Si un Dieu bon a créé le monde, d'où vient le mal ?",
+    ],
+    questions: [
+      "Peut-on faire le mal en le sachant et en le voulant ?",
+      "Le mal vient-il d'une volonté mauvaise ou d'une pensée absente ?",
+      "Comprendre le mal, est-ce déjà l'excuser ?",
+    ],
+  },
+  {
+    id: "emotions",
+    label: "les émotions et les passions",
+    stems: ["emotion", "passion", "colere", "jalous", "envie de", "haine", "honte", "orgueil", "fierte", "sentiment", "sensib", "affect", "pleurer", "rire", "enthousias", "nostalg"],
+    motifs: ["feu", "pluie", "lune"],
+    concepts: ["desir", "conatus", "stoicisme", "volonte"],
+    distinctions: [
+      "l'émotion, qui nous arrive, et le jugement qui la nourrit",
+      "réprimer une passion et la comprendre",
+    ],
+    examples: [
+      "Pense à ta dernière colère : quel jugement la portait (« il n'aurait pas dû… ») ?",
+      "Une émotion peut-elle être juste ou fausse, comme une pensée ?",
+    ],
+    questions: [
+      "Faut-il se méfier de ses émotions, ou leur faire confiance ?",
+      "Une vie sans passion serait-elle plus sage, ou plus pauvre ?",
+      "Sommes-nous responsables de ce que nous ressentons ?",
+    ],
+  },
+  {
+    id: "esperance",
+    label: "l'espérance",
+    stems: ["espoir", "esper", "desespoir", "desesper", "optimis", "pessimis", "attendre", "futur meilleur", "confian", "courage", "resign", "utopi"],
+    motifs: ["aube", "etoiles", "lumiere"],
+    concepts: ["absurde", "pari", "revolte"],
+    distinctions: [
+      "espérer (attendre ce qui ne dépend pas de nous) et vouloir (agir pour ce qui en dépend)",
+      "l'optimisme, qui croit que tout ira bien, et l'espérance, qui tient malgré le pire",
+    ],
+    examples: [
+      "Un prisonnier condamné peut-il encore espérer ? Que lui reste-t-il à espérer ?",
+      "Si tu savais que ton combat est perdu d'avance, le mènerais-tu quand même ?",
+    ],
+    questions: [
+      "L'espoir est-il une force, ou une manière de fuir le présent ?",
+      "Peut-on vivre sans espérer ?",
+      "Qu'est-ce que tu espères, toi, et qu'est-ce que tu fais pour cela ?",
+    ],
+  },
+  {
+    id: "culture",
+    label: "la culture et les cultures",
+    stems: ["culture", "culturel", "tradition", "coutume", "civilis", "barbare", "identite cultur", "religion des", "relativisme", "universel", "etranger", "racine", "langue matern", "metiss", "occident", "orient", "afrique"],
+    motifs: ["soleil", "vent"],
+    concepts: ["tolerance", "nature", "langage"],
+    distinctions: [
+      "la culture comme ce qui s'ajoute à la nature et les cultures comme manières différentes d'être humain",
+      "l'universel, qui vaut pour tous, et le particulier, qui fait la richesse de chacun",
+    ],
+    examples: [
+      "Chacun appelle barbarie ce qui n'est pas de son usage : qu'est-ce qui, dans tes habitudes, paraîtrait étrange ailleurs ?",
+      "Si toutes les cultures se valent, l'excision se vaut-elle aussi ?",
+    ],
+    questions: [
+      "Y a-t-il des valeurs universelles, au-delà des cultures ?",
+      "Ta culture t'enferme-t-elle, ou te donne-t-elle des racines ?",
+      "Peut-on juger une autre culture ?",
+    ],
+  },
+  {
+    id: "egalite",
+    label: "l'égalité et la domination",
+    stems: ["egalit", "inegal", "racis", "discrimin", "esclavag", "domina", "oppress", "colonis", "privileg", "classe sociale", "pauvret", "exclu", "minorit", "dignit", "droits de l'homme"],
+    motifs: ["feu", "aube"],
+    concepts: ["egalite-des-sexes", "reconnaissance", "alienation", "justice"],
+    distinctions: [
+      "l'égalité en droit (devant la loi) et l'égalité de fait (dans les conditions de vie)",
+      "l'égalité, qui est un principe, et l'identité, qui serait une uniformité",
+    ],
+    examples: [
+      "Deux enfants naissent le même jour, l'un dans un palais, l'autre dans un bidonville : ont-ils les mêmes chances ?",
+      "Celui qui domine sait-il qu'il domine ? Et celui qui est dominé ?",
+    ],
+    questions: [
+      "Sommes-nous égaux par nature, ou faut-il construire l'égalité ?",
+      "Qu'est-ce qui rend une inégalité injuste ?",
+      "Peut-on être libre si l'on n'est pas reconnu comme égal ?",
+    ],
+  },
+  {
+    id: "argent",
+    label: "l'argent et la richesse",
+    stems: ["argent", "riche", "richess", "pauvr", "fortune", "salair", "luxe", "consomm", "acheter", "achat", "posseder", "possession", "propriet", "marchand", "commerce", "dette"],
+    motifs: ["soleil", "feu"],
+    concepts: ["travail", "alienation", "desir", "autarcie"],
+    distinctions: [
+      "la richesse naturelle (ce dont on a besoin) et la richesse sans limite (l'argent pour l'argent)",
+      "posséder une chose et être possédé par elle",
+    ],
+    examples: [
+      "Diogène jeta son écuelle en voyant un enfant boire dans le creux de sa main : de quoi pourrais-tu te passer ?",
+      "Si tu gagnais demain une fortune, qu'est-ce qui changerait vraiment dans ta vie ?",
+    ],
+    questions: [
+      "L'argent peut-il faire le bonheur ?",
+      "Y a-t-il des choses qui ne devraient jamais s'acheter ?",
+      "Est-on riche de ce qu'on a, ou de ce dont on peut se passer ?",
+    ],
+  },
+  {
+    id: "etre",
+    label: "l'être et le néant",
+    stems: ["l'etre", "neant", "le rien", "quelque chose plutot", "existence du monde", "univers", "infini", "origine du monde", "metaphysiq", "realite ultim", "substance", "absolu", "illusion du monde", "vide", "eternit"],
+    motifs: ["etoiles", "nuit", "lumiere"],
+    concepts: ["etre", "neant-absolu", "raison-suffisante", "idees", "phenomene"],
+    distinctions: [
+      "ce qui existe (les étants) et le fait même d'exister (l'être)",
+      "le réel tel qu'il nous apparaît et le réel tel qu'il est",
+    ],
+    examples: [
+      "Pourquoi y a-t-il quelque chose plutôt que rien ? Essaie de penser le rien absolu.",
+      "Et si le monde n'était qu'un rêve cohérent : à quoi le verrais-tu ?",
+    ],
+    questions: [
+      "Pourquoi y a-t-il quelque chose plutôt que rien ?",
+      "Ce que tu vois est-il la réalité, ou une apparence ?",
+      "Le néant peut-il seulement se penser ?",
+    ],
+  },
+  {
+    id: "raisonnement",
+    label: "l'argumentation et le débat",
+    stems: ["argument", "raisonn", "logiq", "debat", "debattre", "convaincre", "persuad", "rhetoriq", "sophis", "manipul", "opinion", "avoir raison", "tort", "contredi", "dialogue", "discussion", "esprit critique", "fake news", "complot"],
+    motifs: ["vent", "lumiere"],
+    concepts: ["sophisme", "dialectique", "logos", "maieutique", "doute"],
+    distinctions: [
+      "convaincre (par des raisons que l'autre peut examiner) et persuader (en agissant sur ses émotions)",
+      "avoir raison et avoir le dernier mot",
+    ],
+    examples: [
+      "Pense à la dernière fois que tu as changé d'avis : qu'est-ce qui t'a fait bouger, un argument ou une personne ?",
+      "Un orateur habile peut-il faire passer le faux pour le vrai devant une foule ?",
+    ],
+    questions: [
+      "Dans une discussion, cherches-tu à avoir raison, ou à trouver le vrai ?",
+      "Qu'est-ce qu'un bon argument ?",
+      "Peut-on discuter avec quelqu'un qui ne veut pas changer d'avis ?",
+    ],
+  },
+  {
+    id: "animal",
+    label: "l'animal",
+    stems: ["animal", "animaux", "bete", "betes", "chien", "chat", "oiseau", "vegan", "vegetar", "viande", "chasse", "elevage", "espece", "souffrance animale"],
+    motifs: ["oiseaux", "soleil"],
+    concepts: ["nature", "ame", "non-nuisance", "utilitarisme"],
+    distinctions: [
+      "l'animal-machine, qui réagit, et l'animal sensible, qui souffre",
+      "ce que nous devons aux animaux et ce que nous leur faisons",
+    ],
+    examples: [
+      "Ton chien rêve, a peur, se réjouit de te voir : que lui manque-t-il pour penser ?",
+      "Si une espèce plus intelligente que nous nous traitait comme nous traitons les animaux d'élevage, qu'en dirions-nous ?",
+    ],
+    questions: [
+      "La question est-elle de savoir si les animaux pensent, ou s'ils peuvent souffrir ?",
+      "Qu'est-ce qui sépare l'homme de l'animal, s'il y a quelque chose ?",
+      "Avons-nous des devoirs envers les animaux ?",
     ],
   },
 ];

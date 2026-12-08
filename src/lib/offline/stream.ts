@@ -1,7 +1,10 @@
+import { fixFrench } from "./text";
+
 /** Diffuse une réponse de la bibliothèque mot à mot, comme une parole qui se forme. */
 export const OFFLINE_HEADER = "X-Philosophe-Source";
 
-export function streamOffline(text: string, signal?: AbortSignal | null): Response {
+export function streamOffline(raw: string, signal?: AbortSignal | null): Response {
+  const text = fixFrench(raw);
   const enc = new TextEncoder();
   // La ligne de scène part d'un bloc, pour que le tableau s'anime tout de suite.
   const m = text.match(/^\s*\[\[[^\]]*\]\]\s*/);

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:data": "tsx scripts/check-data.ts"
+    "check:data": "tsx scripts/check-data.ts && tsx scripts/check-bibliotheque.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -6,6 +6,8 @@ import { timeline } from "../src/data/timeline";
 import { dissertationSubjects, fallacies, fallacyCases, argumentQuestions } from "../src/data/exercises";
 import { positionsA } from "../src/data/bibliotheque/positions-a";
 import { positionsB } from "../src/data/bibliotheque/positions-b";
+import { positionsC } from "../src/data/bibliotheque/positions-c";
+import { positionsD } from "../src/data/bibliotheque/positions-d";
 import { themes } from "../src/data/bibliotheque/themes";
 let bad = 0;
 const err = (m: string) => { bad++; console.error("✗", m); };
@@ -32,17 +34,20 @@ for (const d of dissertationSubjects) for (const part of d.plan) for (const s of
 for (const f of fallacyCases) if (!fallacies.some((x) => x.slug === f.answer)) err(`sophisme inconnu ${f.answer}`);
 for (const q of argumentQuestions) if (q.answer >= q.options.length) err(`argument ${q.q.slice(0, 30)}`);
 // Bibliothèque (mode sans IA)
-const positionsAll = { ...positionsA, ...positionsB };
 let nPositions = 0;
-for (const [t, bySlug] of Object.entries(positionsAll)) {
+const perPhilo = new Map<string, number>();
+for (const [t, bySlug] of [positionsA, positionsB, positionsC, positionsD].flatMap((b) => Object.entries(b))) {
   if (!themes.some((x) => x.id === t)) err(`bibliothèque → thème inconnu ${t}`);
   for (const [s, text] of Object.entries(bySlug)) {
     if (!philosopherBySlug[s]) err(`bibliothèque ${t} → philo ${s}`);
     if (!text.trim()) err(`bibliothèque ${t} → ${s} vide`);
     nPositions++;
+    perPhilo.set(s, (perPhilo.get(s) ?? 0) + 1);
   }
 }
 for (const t of themes) for (const c of t.concepts) if (!conceptBySlug[c]) err(`thème ${t.id} → concept ${c}`);
+const thin = philosophers.filter((p) => (perPhilo.get(p.slug) ?? 0) < 3).map((p) => `${p.slug} (${perPhilo.get(p.slug) ?? 0})`);
+if (thin.length) console.warn(`Bibliothèque : moins de 3 positions pour ${thin.join(", ")}`);
 console.log(`Bibliothèque : ${themes.length} thèmes, ${nPositions} positions`);
 console.log(`${philosophers.length} philosophes, ${concepts.length} concepts, ${paths.length} parcours, ${paths.reduce((n,p)=>n+p.lessons.length,0)} leçons — ${bad} erreur(s)`);
 process.exit(bad ? 1 : 0);

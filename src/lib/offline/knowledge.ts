@@ -3,12 +3,20 @@ import { conceptBySlug } from "@/data/concepts";
 import { philosopherBySlug, philosophers } from "@/data/philosophers";
 import { positionsA } from "@/data/bibliotheque/positions-a";
 import { positionsB } from "@/data/bibliotheque/positions-b";
+import { positionsC } from "@/data/bibliotheque/positions-c";
+import { positionsD } from "@/data/bibliotheque/positions-d";
 import { themeById, themes, type Theme } from "@/data/bibliotheque/themes";
 import { visAVis } from "@/data/bibliotheque/vis-a-vis";
 import type { Concept, Philosopher } from "@/lib/types";
 import { normalize, overlap, words } from "./text";
 
-const positions: Record<string, Record<string, string>> = { ...positionsA, ...positionsB };
+const positions: Record<string, Record<string, string>> = mergePositions(positionsA, positionsB, positionsC, positionsD);
+
+function mergePositions(...all: Record<string, Record<string, string>>[]) {
+  const out: Record<string, Record<string, string>> = {};
+  for (const block of all) for (const [t, bySlug] of Object.entries(block)) out[t] = { ...(out[t] ?? {}), ...bySlug };
+  return out;
+}
 
 /** Position d'un philosophe sur un thème, s'il en a une dans la bibliothèque. */
 export function positionOf(slug: string, themeId: string): string | undefined {
@@ -29,7 +37,7 @@ export function voicesOn(themeId: string): Philosopher[] {
 }
 
 function matches(ws: string[], text: string, stem: string): boolean {
-  if (stem.includes(" ")) return text.includes(stem);
+  if (stem.includes(" ") || stem.includes("'")) return text.includes(stem);
   if (stem.length <= 3) return ws.includes(stem);
   return ws.some((w) => w.startsWith(stem));
 }
@@ -42,7 +50,13 @@ export function detectThemes(text: string): { theme: Theme; score: number }[] {
   return themes
     .map((theme) => {
       let score = 0;
-      for (const stem of [...theme.stems, ...extra.filter(() => theme.id === "technique")]) if (matches(ws, norm, stem)) score += stem.length > 5 ? 1.5 : 1;
+      const tail = ws.slice(-1);
+      for (const stem of [...theme.stems, ...extra.filter(() => theme.id === "technique")]) {
+        if (!matches(ws, norm, stem)) continue;
+        score += stem.length > 5 ? 1.5 : 1;
+        // En français, l'objet de la question vient souvent en dernier : « Faut-il respecter les traditions ? »
+        if (!stem.includes(" ") && matches(tail, "", stem)) score += 0.5;
+      }
       // Le nom même du thème compte double.
       if (ws.some((w) => normalize(theme.label).includes(w) && w.length > 4)) score += 1;
       return { theme, score };
