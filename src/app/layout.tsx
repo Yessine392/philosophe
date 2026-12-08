@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s · Philosophe",
   },
   description:
-    "Parcours d'apprentissage, concepts et dialogues avec plus de cinquante philosophes de tous les siècles et de toutes les traditions, incarnés par l'IA.",
+    "Parcours d'apprentissage, concepts et dialogues avec quatre-vingt-dix philosophes de tous les siècles et de toutes les traditions.",
   applicationName: "Philosophe",
   appleWebApp: { capable: true, title: "Philosophe", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     locale: "fr_FR",
     siteName: "Philosophe",
     title: "Philosophe — Deviens philosophe en dialoguant avec les siècles",
-    description: "Parcours, concepts et dialogues avec plus de cinquante philosophes de tous les siècles, incarnés par l'IA.",
+    description: "Parcours, concepts et dialogues avec quatre-vingt-dix philosophes de tous les siècles.",
   },
 };
 

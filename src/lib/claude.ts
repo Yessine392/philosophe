@@ -8,6 +8,14 @@ export function hasCredentials() {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
 
+/**
+ * Les philosophes parlent avec l'IA seulement si une clé est configurée
+ * et que le mode bibliothèque n'est pas imposé (PHILOSOPHE_MODE=bibliotheque).
+ */
+export function aiEnabled() {
+  return hasCredentials() && process.env.PHILOSOPHE_MODE !== "bibliotheque";
+}
+
 function getClient() {
   if (!client) client = new Anthropic();
   return client;

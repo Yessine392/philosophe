@@ -24,7 +24,21 @@ cp .env.example .env.local   # puis renseigner ANTHROPIC_API_KEY
 npm run dev
 ```
 
-Ouvrir http://localhost:3000. Sans clé, toute l'application fonctionne sauf les dialogues et l'Agora, qui affichent un message explicatif.
+Ouvrir http://localhost:3000. **Sans clé, toute l'application fonctionne** : les philosophes répondent en mode bibliothèque (voir plus bas).
+
+## Mode bibliothèque (sans API d'IA)
+
+Sans `ANTHROPIC_API_KEY`, ou avec `PHILOSOPHE_MODE=bibliotheque`, les dialogues, le Cercle, l'Agora et la relecture de l'Atelier sont composés sans aucun appel à une IA, à partir de contenu écrit et relu :
+
+- `src/data/bibliotheque/themes.ts` : 25 grandes questions (bonheur, liberté, mort, Dieu, justice, vérité…), avec leurs mots-clés, distinctions, expériences de pensée et questions de relance.
+- `src/data/bibliotheque/positions-*.ts` : environ 270 positions de philosophes sur ces questions, à la première personne (paraphrases fidèles, jamais des citations inventées).
+- `src/lib/offline/` : le moteur qui reconnaît le thème et l'intention de la question, choisit la position, une citation attestée de la fiche, un contradicteur, une distinction, et relance l'élève. Les cinq modes (maïeutique, contradiction, lecture commentée, oral noté) ont chacun leur logique, et l'Atelier vérifie la méthode de la dissertation.
+
+Les réponses arrivent mot à mot, animent le tableau comme celles de l'IA, et l'interface signale le mode bibliothèque. Pour essayer en ligne de commande : `npx tsx scripts/try-bibliotheque.ts kant "Ai-je le droit de mentir ?"`.
+
+## Déployer sur Vercel
+
+Importer le dépôt sur vercel.com (Next.js est détecté automatiquement, aucune configuration). Sans variable d'environnement, l'application tourne en mode bibliothèque, gratuitement. Pour réactiver l'IA plus tard, ajouter `ANTHROPIC_API_KEY` dans les variables du projet Vercel.
 
 ## Technique
 

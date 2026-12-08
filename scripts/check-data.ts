@@ -4,6 +4,9 @@ import { paths } from "../src/data/paths";
 import { languages, rivals } from "../src/data/philosophers-more";
 import { timeline } from "../src/data/timeline";
 import { dissertationSubjects, fallacies, fallacyCases, argumentQuestions } from "../src/data/exercises";
+import { positionsA } from "../src/data/bibliotheque/positions-a";
+import { positionsB } from "../src/data/bibliotheque/positions-b";
+import { themes } from "../src/data/bibliotheque/themes";
 let bad = 0;
 const err = (m: string) => { bad++; console.error("✗", m); };
 const seen = new Set<string>();
@@ -28,5 +31,18 @@ for (const p of paths) { if (pathSlugs.has(p.slug)) err("dup path " + p.slug); p
 for (const d of dissertationSubjects) for (const part of d.plan) for (const s of part.philosophers) if (!philosopherBySlug[s]) err(`dissertation ${d.slug} → philo ${s}`);
 for (const f of fallacyCases) if (!fallacies.some((x) => x.slug === f.answer)) err(`sophisme inconnu ${f.answer}`);
 for (const q of argumentQuestions) if (q.answer >= q.options.length) err(`argument ${q.q.slice(0, 30)}`);
+// Bibliothèque (mode sans IA)
+const positionsAll = { ...positionsA, ...positionsB };
+let nPositions = 0;
+for (const [t, bySlug] of Object.entries(positionsAll)) {
+  if (!themes.some((x) => x.id === t)) err(`bibliothèque → thème inconnu ${t}`);
+  for (const [s, text] of Object.entries(bySlug)) {
+    if (!philosopherBySlug[s]) err(`bibliothèque ${t} → philo ${s}`);
+    if (!text.trim()) err(`bibliothèque ${t} → ${s} vide`);
+    nPositions++;
+  }
+}
+for (const t of themes) for (const c of t.concepts) if (!conceptBySlug[c]) err(`thème ${t.id} → concept ${c}`);
+console.log(`Bibliothèque : ${themes.length} thèmes, ${nPositions} positions`);
 console.log(`${philosophers.length} philosophes, ${concepts.length} concepts, ${paths.length} parcours, ${paths.reduce((n,p)=>n+p.lessons.length,0)} leçons — ${bad} erreur(s)`);
 process.exit(bad ? 1 : 0);

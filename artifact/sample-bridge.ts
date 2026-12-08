@@ -1,4 +1,5 @@
 /** Remplace les routes /api/* par le Claude du visiteur (capacité « sample » de l'Artifact). */
+import { streamOffline } from "@/lib/offline/stream";
 import { buildAgora, buildAtelier, buildCercle, buildDialogue, type Built } from "@/lib/requests";
 
 type Turn = { role: "user" | "assistant"; content: string };
@@ -78,8 +79,10 @@ const withSystem = (system: string, turns: Turn[]): Turn[] => {
   ];
 };
 
-function run(built: Built, signal?: AbortSignal | null) {
-  if (!built.ok) return Promise.resolve(json(built.status, built.error));
+async function run(built: Built, signal?: AbortSignal | null) {
+  if (!built.ok) return json(built.status, built.error);
+  // Sans accès à Claude (page ouverte hors de claude.ai), la bibliothèque répond.
+  if (!(await getSample())) return streamOffline(built.offline(), signal);
   return streamFrom(withSystem(built.system, built.messages), signal);
 }
 

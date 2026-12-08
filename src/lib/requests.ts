@@ -13,11 +13,20 @@ import {
   synthesisSystemPrompt,
 } from "@/lib/persona";
 import { correctorSystemPrompt, draftMessage } from "@/lib/atelierPrompt";
+import { offlineAgora, offlineAtelier } from "@/lib/offline/agora";
+import { offlineCircle, offlineCircleMap, offlineCircleReply, offlineDialogue } from "@/lib/offline/dialogue";
 import { isAgoraFormat, isMode, type Memory } from "@/lib/modes";
 
 export type Turn = { role: "user" | "assistant"; content: string };
 export type Built =
-  | { ok: true; system: string; messages: Turn[]; maxTokens: number }
+  | {
+      ok: true;
+      system: string;
+      messages: Turn[];
+      maxTokens: number;
+      /** La même réponse, composée sans IA à partir de la bibliothèque. */
+      offline: () => string;
+    }
   | { ok: false; status: number; error: string };
 
 const fail = (status: number, error: string): Built => ({ ok: false, status, error });
@@ -75,11 +84,18 @@ export function buildDialogue(body: Record<string, unknown> | null): Built {
     const others = Array.isArray(body.others)
       ? body.others.map((s: unknown) => getPhilosopher(String(s))?.name).filter((n): n is string => !!n).slice(0, 4)
       : [];
-    return { ok: true, system: circleSystemPrompt(p, others), messages: messages.slice(-1), maxTokens: 2048 };
+    const asked = messages[messages.length - 1].content;
+    return { ok: true, system: circleSystemPrompt(p, others), messages: messages.slice(-1), maxTokens: 2048, offline: () => offlineCircle(p.slug, asked) };
   }
   const mode = isMode(body.style) ? body.style : "voyage";
   const memory = sanitizeMemory(body.memory);
-  return { ok: true, system: dialogueSystemPrompt(p, { mode, memory }), messages, maxTokens: 4096 };
+  return {
+    ok: true,
+    system: dialogueSystemPrompt(p, { mode, memory }),
+    messages,
+    maxTokens: 4096,
+    offline: () => offlineDialogue(p.slug, messages, mode),
+  };
 }
 
 type Answer = { slug: string; text: string };
@@ -106,6 +122,7 @@ export function buildCercle(body: Record<string, unknown> | null): Built {
       system: circleSynthesisSystemPrompt(),
       messages: [{ role: "user", content: `La phrase de l'élève : « ${asked} »\n\nLes réponses du cercle :\n\n${render(answers.slice(0, 20))}\n\nDresse la carte du cercle.` }],
       maxTokens: 4096,
+      offline: () => offlineCircleMap(asked, answers.map((a) => a.slug)),
     };
   }
 
@@ -123,6 +140,7 @@ export function buildCercle(body: Record<string, unknown> | null): Built {
       },
     ],
     maxTokens: 2048,
+    offline: () => offlineCircleReply(p.slug, asked, answers),
   };
 }
 
@@ -151,6 +169,7 @@ export function buildAgora(body: Record<string, unknown> | null): Built {
       system: synthesisSystemPrompt(a, b, topic),
       messages: [{ role: "user", content: `Voici le débat :\n\n${rendered}\n\nRédige la synthèse.` }],
       maxTokens: 4096,
+      offline: () => offlineAgora(a, b, topic, transcript, "synthese", format),
     };
   }
 
@@ -170,11 +189,20 @@ export function buildAgora(body: Record<string, unknown> | null): Built {
     system: agoraSystemPrompt(speaker, opponent, topic, format, a),
     messages: [{ role: "user", content: instruction }],
     maxTokens: 2048,
+    offline: () => offlineAgora(a, b, topic, transcript, speaker.slug, format),
   };
 }
 
 export function buildAtelier(body: Record<string, unknown> | null): Built {
   const message = draftMessage(body);
   if (!message) return fail(400, "Écris au moins une problématique ou un plan avant de demander une relecture.");
-  return { ok: true, system: correctorSystemPrompt, messages: [{ role: "user", content: message }], maxTokens: 3000 };
+  const d = body as Record<string, unknown>;
+  const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string).slice(0, 4000) : "");
+  return {
+    ok: true,
+    system: correctorSystemPrompt,
+    messages: [{ role: "user", content: message }],
+    maxTokens: 3000,
+    offline: () => offlineAtelier({ subject: s("subject").slice(0, 300), terms: s("terms"), problem: s("problem"), plan: s("plan"), intro: s("intro") }),
+  };
 }

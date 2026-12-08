@@ -95,6 +95,8 @@ function ChatInner({
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Réponses composées par la bibliothèque (déploiement sans IA).
+  const [library, setLibrary] = useState(false);
   const [saved, setSaved] = useState<Set<number>>(new Set());
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -170,6 +172,7 @@ function ChatInner({
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || "Le philosophe ne répond pas.");
         }
+        setLibrary(res.headers.get("X-Philosophe-Source") === "bibliotheque");
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let acc = "";
@@ -554,7 +557,10 @@ function ChatInner({
           )}
         </form>
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-[11px] text-white/35">
-          Personnage incarné par une IA à partir des œuvres : il peut se tromper. Tableaux imaginés à la manière de chaque époque.
+          {library
+            ? "Mode bibliothèque : réponses composées sans IA, à partir des positions, idées et citations attestées de chaque penseur."
+            : "Personnage incarné par une IA à partir des œuvres : il peut se tromper."}{" "}
+          Tableaux imaginés à la manière de chaque époque.
         </p>
       </div>
 
