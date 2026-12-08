@@ -2,6 +2,8 @@ import { philosophers, philosopherBySlug } from "../src/data/philosophers";
 import { concepts, conceptBySlug } from "../src/data/concepts";
 import { paths } from "../src/data/paths";
 import { languages, rivals } from "../src/data/philosophers-more";
+import { timeline } from "../src/data/timeline";
+import { dissertationSubjects, fallacies, fallacyCases, argumentQuestions } from "../src/data/exercises";
 let bad = 0;
 const err = (m: string) => { bad++; console.error("✗", m); };
 const seen = new Set<string>();
@@ -18,6 +20,13 @@ for (const c of concepts) {
 for (const p of paths) for (const l of p.lessons) {
   for (const s of l.philosophers) if (!philosopherBySlug[s]) err(`lesson ${l.slug} → philo ${s}`);
   for (const q of l.quiz) if (q.answer >= q.options.length) err(`quiz ${l.slug}`);
+  for (const c of l.concepts ?? []) if (!conceptBySlug[c]) err(`lesson ${l.slug} → concept ${c}`);
 }
+for (const e of timeline) if (e.philosopher && !philosopherBySlug[e.philosopher]) err(`frise → philo ${e.philosopher}`);
+const pathSlugs = new Set<string>();
+for (const p of paths) { if (pathSlugs.has(p.slug)) err("dup path " + p.slug); pathSlugs.add(p.slug); }
+for (const d of dissertationSubjects) for (const part of d.plan) for (const s of part.philosophers) if (!philosopherBySlug[s]) err(`dissertation ${d.slug} → philo ${s}`);
+for (const f of fallacyCases) if (!fallacies.some((x) => x.slug === f.answer)) err(`sophisme inconnu ${f.answer}`);
+for (const q of argumentQuestions) if (q.answer >= q.options.length) err(`argument ${q.q.slice(0, 30)}`);
 console.log(`${philosophers.length} philosophes, ${concepts.length} concepts, ${paths.length} parcours, ${paths.reduce((n,p)=>n+p.lessons.length,0)} leçons — ${bad} erreur(s)`);
 process.exit(bad ? 1 : 0);

@@ -1,5 +1,5 @@
 /** Remplace les routes /api/* par le Claude du visiteur (capacité « sample » de l'Artifact). */
-import { buildAgora, buildCercle, buildDialogue, type Built } from "@/lib/requests";
+import { buildAgora, buildAtelier, buildCercle, buildDialogue, type Built } from "@/lib/requests";
 
 type Turn = { role: "user" | "assistant"; content: string };
 type SampleFn = (
@@ -87,7 +87,7 @@ export function installSampleBridge() {
   const original = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const builder = url === "/api/dialogue" ? buildDialogue : url === "/api/agora" ? buildAgora : url === "/api/cercle" ? buildCercle : null;
+    const builder = url === "/api/dialogue" ? buildDialogue : url === "/api/agora" ? buildAgora : url === "/api/cercle" ? buildCercle : url === "/api/atelier" ? buildAtelier : null;
     if (builder) {
       let body: Record<string, unknown> | null = null;
       try {

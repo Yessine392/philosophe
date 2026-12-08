@@ -24,6 +24,8 @@ export default async function Page(props: PageProps<"/parcours/[path]">) {
   if (!path) notFound();
   const index = paths.indexOf(path);
   const next = paths[index + 1];
+  const siblings = paths.filter((p) => (p.kind === "question") === (path.kind === "question"));
+  const label = path.kind === "question" ? `Question ${siblings.indexOf(path) + 1}` : `Parcours ${siblings.indexOf(path) + 1}`;
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-32 sm:px-6">
@@ -38,7 +40,7 @@ export default async function Page(props: PageProps<"/parcours/[path]">) {
           <PathIcon name={path.icon} size={26} strokeWidth={1.5} style={{ color: `hsl(${path.hue} 80% 75%)` }} />
         </span>
         <p className="mt-8 text-xs tracking-[0.35em] text-gold-300/80 uppercase">
-          Parcours {index + 1} · {path.subtitle}
+          {label} · {path.subtitle}
         </p>
         <h1 className="mt-4 font-display text-5xl font-light text-white sm:text-6xl">{path.title}</h1>
         <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/60">{path.description}</p>

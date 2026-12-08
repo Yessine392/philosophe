@@ -12,6 +12,7 @@ import {
   dialogueSystemPrompt,
   synthesisSystemPrompt,
 } from "@/lib/persona";
+import { correctorSystemPrompt, draftMessage } from "@/lib/atelierPrompt";
 import { isAgoraFormat, isMode, type Memory } from "@/lib/modes";
 
 export type Turn = { role: "user" | "assistant"; content: string };
@@ -170,4 +171,10 @@ export function buildAgora(body: Record<string, unknown> | null): Built {
     messages: [{ role: "user", content: instruction }],
     maxTokens: 2048,
   };
+}
+
+export function buildAtelier(body: Record<string, unknown> | null): Built {
+  const message = draftMessage(body);
+  if (!message) return fail(400, "Écris au moins une problématique ou un plan avant de demander une relecture.");
+  return { ok: true, system: correctorSystemPrompt, messages: [{ role: "user", content: message }], maxTokens: 3000 };
 }
