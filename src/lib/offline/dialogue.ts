@@ -14,13 +14,21 @@ import {
   conceptsFor,
   contradictorOn,
   detectThemes,
+  cite,
+  distinctThemes,
   ideasFor,
   mentionedPhilosopher,
+  nearestTheme,
+  passageFor,
+  positionsNear,
   positionOf,
   quotesFor,
   themesOf,
+  voicesOn,
 } from "./knowledge";
 import { exercices } from "@/data/bibliotheque/exercices";
+import { passagesOf, searchPassages } from "./search";
+import { coreOf, examine, formOf, greet, moveOf, related, type Move } from "./relance";
 import { detectSchema, schemas, type Schema } from "./schemas";
 import { cap, firstSentence, hash, normalize, overlap, rng, uncap, words } from "./text";
 
@@ -49,6 +57,21 @@ function themeOfConversation(turns: Turn[], followUp = false): Theme | undefined
     const found = detectThemes(users[i].content)[0];
     if (found) return found.theme;
   }
+  for (const i of order) {
+    const near = nearestTheme(users[i].content);
+    if (near) return near;
+  }
+  return undefined;
+}
+
+/** Le sujet ouvert : celui de la dernière vraie question, sinon celui du début de l'échange. */
+function openSubject(turns: Turn[]): Theme | undefined {
+  const users = turns.filter((t) => t.role === "user").slice(0, -1);
+  const asked = users.filter((u) => u.content.includes("?")).reverse();
+  for (const u of [...asked, ...users]) {
+    const found = detectThemes(u.content)[0];
+    if (found) return found.theme;
+  }
   return undefined;
 }
 
@@ -68,7 +91,7 @@ function intentOf(text: string): Intent {
   if (/\b(que lire|quel livre|quoi lire|tes livres|tes oeuvres|ton oeuvre|ouvrage|bibliographie|commencer par lire|lire de toi)\b/.test(n)) return "lecture";
   if (/\b(citation|une phrase de toi|cite[- ]moi|ta formule)\b/.test(n)) return "citation";
   if (/\b(exemple|concretement|illustre)\b/.test(n)) return "exemple";
-  if (/\b(comprends pas|explique|plus simple|simplement|c'est[- ]a[- ]dire|pourquoi \?|precise|developpe)\b/.test(n) || /^\s*pourquoi\s*\??\s*$/.test(n)) return "explique";
+  if (/\b(comprends pas|explique|plus simple|plus simplement|c'est[- ]a[- ]dire|pourquoi \?|precise|developpe)\b/.test(n) || /^\s*pourquoi\s*\??\s*$/.test(n)) return "explique";
   if (/\b(internet|smartphone|telephone|reseaux sociaux|ordinateur|ia|intelligence artificielle|robot|chatgpt|aujourd'hui|de nos jours|monde moderne|21e siecle|xxie|climat|ecran)\b/.test(n)) return "moderne";
   return "question";
 }
@@ -93,15 +116,90 @@ function closingQuestion(t: Theme | undefined, p: Philosopher, r: ReturnType<typ
   return r.pick(fresh.length ? fresh : pool);
 }
 
+/** Ce qui annonce une citation exacte. */
+const LEAD_IN = ["Je l'ai écrit ainsi :", "Voici mes propres mots :", "Relis-moi, lentement :", "Mon texte le dit mieux :"];
+/** Ceux qui n'ont rien écrit eux-mêmes, ou dont les paroles ont été recueillies par d'autres. */
+const SPOKEN = new Set(["confucius", "bouddha", "epictete", "mencius"]);
+const leadIn = (p: Philosopher, r: ReturnType<typeof rng>) =>
+  p.slug === "socrate" ? "Voici ce que Platon me fait dire :" : SPOKEN.has(p.slug) ? r.pick(["On a recueilli de moi ces paroles :", "Mes disciples ont gardé ces mots de moi :"]) : r.pick(LEAD_IN);
+
+const ANSWER: Record<Move, string[]> = {
+  accord: ["J'ajoute ceci, pour que notre accord ne s'endorme pas", "Allons un pas plus loin"],
+  desaccord: ["Je maintiens pourtant ceci", "Voici ce que je ne peux pas te céder"],
+  objection: ["Voici ce que j'y réponds", "Je te réponds ceci"],
+  hypothese: ["Voici d'où je la jugerais", "Je la mesure à ce que je tiens pour vrai"],
+  exemple: ["Voici ce que j'y vois", "Je le lis à ma manière"],
+  ignorance: ["Un point d'appui", "Pars de ceci"],
+  retour: ["Pour ma part", "Je te réponds sans détour"],
+  affirmation: ["Voici ce que j'y réponds", "Je mets ceci en face de ta phrase"],
+  question: ["Voici ce que j'en pense"],
+};
+
+/** Ce qu'on peut dire de neuf sur cette phrase sans quitter le sujet, du plus proche au plus lointain. */
+function material(p: Philosopher, turns: Turn[], text: string, t: Theme | undefined, lead: string, seed: number): string | undefined {
+  const say = (x: string) => `${lead} : ${uncap(x)}`;
+  const pos = t && positionOf(p.slug, t.id);
+  if (pos && !used(turns, pos)) return say(pos);
+  // Une notion nouvelle, clairement nommée par l'élève.
+  const fresh = detectThemes(text).find((x) => x.theme.id !== t?.id && x.score >= 2.5 && positionOf(p.slug, x.theme.id) && !used(turns, positionOf(p.slug, x.theme.id)!));
+  if (fresh) return `Ta phrase fait entrer une autre notion, ${fresh.theme.label}. Sur ce point : ${uncap(positionOf(p.slug, fresh.theme.id)!)}`;
+  const idea = ideasFor(p, text).find((i) => !used(turns, i) && overlap(words(text), words(i)) > 0);
+  if (idea) return say(idea);
+  // Il a dit ce qu'il pensait de ce sujet : il fait entendre une autre voix, puis une distinction.
+  if (t) {
+    const others = voicesOn(t.id).filter((o) => o.slug !== p.slug && !used(turns, firstSentence(positionOf(o.slug, t.id)!, 240)));
+    const far = others.filter((o) => o.school !== p.school);
+    const o = (far.length ? far : others)[seed % Math.max(1, (far.length ? far : others).length)];
+    const justDid = turns[turns.length - 2]?.content.includes("séparons deux choses");
+    const d = justDid && o ? undefined : t.distinctions.find((x) => !used(turns, x));
+    if (d && seed % 2 === 0) return `Pour avancer, séparons deux choses que l'on confond : ${d}. De laquelle parles-tu ?`;
+    if (o) return `Sur ce sujet, je t'ai dit ma pensée. Éprouve la tienne contre une autre : ${o.name} dit, en substance, ceci : ${uncap(firstTwo(positionOf(o.slug, t.id)!))}`;
+    if (d) return `Pour avancer, séparons deux choses que l'on confond : ${d}. De laquelle parles-tu ?`;
+  }
+  const near = positionsNear(p, text).find((x) => !used(turns, x.text) && related(text, x.text));
+  if (near) return say(near.text);
+  const any = ideasFor(p, `${text} ${t?.label ?? ""}`).find((i) => !used(turns, i));
+  return any && `Cela me ramène à ce que je tiens pour premier : ${uncap(any)}`;
+}
+
+/** La réponse à une phrase de l'élève : il part de ses mots, les examine, répond, et relance sur eux. */
+function relance(p: Philosopher, turns: Turn[], last: string, move: Move, t: Theme | undefined, r: ReturnType<typeof rng>): string {
+  const core = coreOf(last);
+  const parts: string[] = [];
+  const pickFresh = <T,>(list: T[], key: (x: T) => string): T => {
+    const fresh = list.filter((x) => !turns.some((y) => y.role === "assistant" && y.content.includes(key(x).slice(0, 28))));
+    return r.pick(fresh.length ? fresh : list);
+  };
+  const about = move === "ignorance" || move === "retour" || words(core).length < 2 ? (turns.filter((x) => x.role === "user").slice(-2)[0]?.content ?? last) : last;
+  const exam = move === "ignorance" || move === "retour" || words(core).length < 1 ? undefined : pickFresh(examine(formOf(last, t?.stems)), (x) => x.remark);
+  const hello = pickFresh(greet(move, core || last), (x) => x);
+  // L'examen cite déjà la phrase quand elle se découpe : inutile de la répéter.
+  const quoted = exam && ((exam.remark.match(/«/g) ?? []).length >= 2 || formOf(last).kind === "raison");
+  parts.push([move === "affirmation" && quoted ? "" : hello, exam?.remark ?? ""].filter(Boolean).join(" "));
+
+  const m = material(p, turns, about, t, r.pick(ANSWER[move]), hash(last));
+  if (m) parts.push(m);
+
+  const said = normalize(parts.join(" "));
+  const passage = passageFor(p, about, [...(t ? [t.id] : []), ...detectThemes(about).slice(0, 2).map((x) => x.theme.id)], (x) => used(turns, x) || said.includes(normalize(x).slice(0, 30)));
+  if (passage && parts.join(" ").split(/\s+/).length < 170) parts.push(`${leadIn(p, r)}\n\n${quoteBlock(passage)}`);
+  else if (move === "ignorance" && t) parts.push(r.pick(t.examples));
+
+  if (!m?.endsWith("?")) parts.push(exam ? exam.question : closingQuestion(t, p, r, turns));
+  return parts.join("\n\n");
+}
+
 /** Une réponse libre (mode « Conversation »). */
 function voyage(p: Philosopher, turns: Turn[]): string {
   const last = turns[turns.length - 1].content;
-  const intent = intentOf(last);
+  // « Par exemple, hier, j'ai… » : l'élève donne un exemple, il n'en demande pas.
+  const gives = moveOf(last) === "exemple" && !/\b(donne|un exemple|illustre)\b/i.test(last);
+  const intent = gives && intentOf(last) === "exemple" ? "question" : intentOf(last);
   const r = rng(`${p.slug}|${turns.length}|${last}`);
   const t0 = themeOfConversation(turns, intent === "explique" || intent === "exemple");
   // Parmi les thèmes de la question, préférer celui sur lequel ce philosophe a vraiment parlé.
   const followUp = intent === "explique" || intent === "exemple";
-  let t = followUp ? t0 : (detectThemes(last).map((x) => x.theme).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t0);
+  let t = followUp ? t0 : (detectThemes(last).filter((x, _, all) => x.score >= all[0].score * 0.45).map((x) => x.theme).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t0);
   // Une confidence : chercher, chez ce philosophe, ce qui console ou aide à vivre.
   if (detectSchema(last, 1) === "vecu" && !(t && positionOf(p.slug, t.id))) {
     t = ["souffrance", "emotions", "bonheur", "sens", "autrui", "desir"].map((id) => theme(id)).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t;
@@ -182,8 +280,21 @@ function voyage(p: Philosopher, turns: Turn[]): string {
     return scene(motifs) + parts.join("\n\n");
   }
 
+  // Dès le deuxième échange, une phrase de l'élève se discute mot à mot.
+  const move = moveOf(last);
+  const isReply = turns.filter((x) => x.role === "user").length > 1;
+  if (move !== "question" && (isReply || (isStatement && detectSchema(last, 1) !== "vecu")) && intent !== "citation") {
+    // On reste sur le sujet ouvert par l'élève, même si sa phrase en effleure un autre.
+    // Sauf s'il ouvre franchement un nouveau sujet.
+    const open = isReply ? openSubject(turns) : undefined;
+    const here = detectThemes(last);
+    const shift = move === "affirmation" && here[0]?.score >= 2.5 && !here.some((x) => x.theme.id === open?.id);
+    const subject = shift ? here[0].theme : (open ?? t);
+    return scene(subject?.motifs.slice(0, 2) ?? motifs) + relance(p, turns, last, move, subject, r);
+  }
+
   // Le schéma de la question décide de la démarche ; le thème fournit la matière.
-  const found = detectThemes(last).map((x) => x.theme);
+  const found = distinctThemes(last).map((x) => x.theme);
   const t2 = found.find((x) => x.id !== t?.id);
   const schemaId = detectSchema(last, t && t2 ? 2 : t ? 1 : 0);
   const sc = schemas[schemaId];
@@ -203,7 +314,10 @@ function voyage(p: Philosopher, turns: Turn[]): string {
     parts.push(schemaId === "relation" || schemaId === "vecu" ? firstTwo(pos) : pos);
   } else if (ideas.length && t && overlap(words(last), words(ideas[0])) === 0) {
     // Pas de position connue sur ce thème : le dire, puis partir de sa pensée et passer la parole.
-    parts.push(`Sur ${t.label}, je n'ai rien écrit directement, et je ne veux pas te faire croire le contraire. Mais voici d'où je partirais : ${uncap(ideas[0])}`);
+    const near = positionsNear(p, `${last} ${t.label}`).find((x) => !used(turns, x.text));
+    const exact = passageFor(p, last, [t.id], (x) => used(turns, x));
+    if (exact) parts.push(`Sur ${t.label}, je te donne mes mots plutôt qu'un résumé :\n\n${quoteBlock(exact)}`);
+    else parts.push(`Sur ${t.label}, je ne veux pas te prêter une doctrine que je n'ai pas clairement défendue. Voici d'où je partirais : ${uncap(near?.text ?? ideas[0])}`);
     const vis = contradictorOn(p, t.id, hash(last));
     if (vis && positionOf(vis.who.slug, t.id) && !used(turns, vis.text)) {
       parts.push(`Si tu veux une réponse plus directe, interroge ${vis.who.name}, qui en a parlé. En substance : ${uncap(firstSentence(vis.text, 260))}`);
@@ -234,9 +348,12 @@ function voyage(p: Philosopher, turns: Turn[]): string {
 
   // Une citation attestée, une fois de temps en temps et jamais deux fois.
   const said = normalize(parts.join(" "));
-  const q = quotesFor(p, last).find((x) => !used(turns, x.text) && !said.includes(normalize(x.text).slice(0, 30)));
+  const fresh = (x: string) => !used(turns, x) && !said.includes(normalize(x).slice(0, 30));
+  const passage = passageFor(p, last, [t, ...found].filter((x) => !!x).map((x) => x!.id), (x) => !fresh(x));
+  const q = passage ?? quotesFor(p, last).find((x) => fresh(x.text));
   const long = parts.join(" ").split(/\s+/).length > 150;
-  if (q && (intent === "citation" || (!long && r.next() < 0.45))) parts.push(quoteBlock(q));
+  if (passage && (!long || intent === "citation")) parts.push(`${leadIn(p, r)}\n\n${quoteBlock(passage)}`);
+  else if (q && (intent === "citation" || (!long && r.next() < 0.45))) parts.push(quoteBlock(q));
 
   // Chemin ou vie personnelle : un exercice concret.
   const practice = t ? exercices[t.id]?.find((x) => !used(turns, x)) : undefined;
@@ -377,12 +494,23 @@ function contradiction(p: Philosopher, turns: Turn[]): string {
   return scene(["tempete", ...(t?.motifs.slice(0, 1) ?? ["feu"])]) + parts.join("\n\n");
 }
 
+/** Les passages à commenter : ceux qui touchent à la demande, puis les plus célèbres, puis les citations de la fiche. */
+function textsFor(p: Philosopher, text: string): { text: string; source: string }[] {
+  const asked = detectThemes(text).map((x) => x.theme.id);
+  const near = asked.length ? searchPassages(text, { slug: p.slug, themes: asked }).filter((f) => f.item.themes.includes(asked[0]) && f.item.text.length >= 80).slice(0, 4).map((f) => f.item) : [];
+  const famous = passagesOf(p.slug).filter((x) => x.famous && x.text.length >= 60);
+  const r = rng(`${p.slug}|textes|${text}`);
+  const own = quotesFor(p, text);
+  const list = [...near, ...r.shuffle(famous)].map(cite);
+  return [...list, ...own].filter((x, i, a) => a.findIndex((y) => normalize(y.text).slice(0, 40) === normalize(x.text).slice(0, 40)) === i);
+}
+
 /** Lecture commentée : un passage attesté, puis l'explication pas à pas. */
 function texte(p: Philosopher, turns: Turn[]): string {
   const users = turns.filter((t) => t.role === "user");
   const last = users[users.length - 1].content;
   const n = users.length;
-  const quotes = quotesFor(p, users[0].content);
+  const quotes = textsFor(p, users[0].content);
   if (!quotes.length) {
     return scene(["lumiere"]) + `Aucune de mes phrases ne nous est parvenue mot pour mot avec assez de certitude pour que je te la donne à expliquer. Lis plutôt *${p.works[0]}* et rapporte-m'en un passage : nous l'expliquerons ensemble.\n\nEn attendant, voici une thèse que tu peux commenter : « ${p.ideas[0]} » Quel en est le mot le plus important ?`;
   }
@@ -500,7 +628,8 @@ export function offlineCircle(slug: string, asked: string): string {
   const core = pos ? firstTwo(pos) : `${r.pick(["Pour moi, tout part de là", "Ma réponse tient en ceci", "Je la ramène à ce qui fait le cœur de ma pensée"])} : ${uncap(ideasFor(p, asked)[0] ?? p.tagline)}`;
   const q = t ? r.pick(t.questions) : r.pick(p.starters);
   const motifs = t?.motifs.slice(0, 2) ?? ["lumiere"];
-  return scene(motifs) + `${opener} ${core}\n\n${q}`;
+  const passage = passageFor(p, asked, found.slice(0, 2).map((x) => x.id), (x) => normalize(core).includes(normalize(x).slice(0, 30)));
+  return scene(motifs) + `${opener} ${core}\n\n${passage && passage.text.length < 260 ? `${quoteBlock(passage)}\n\n` : ""}${q}`;
 }
 
 function firstTwo(text: string): string {

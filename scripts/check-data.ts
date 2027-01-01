@@ -8,6 +8,8 @@ import { positionsA } from "../src/data/bibliotheque/positions-a";
 import { positionsB } from "../src/data/bibliotheque/positions-b";
 import { positionsC } from "../src/data/bibliotheque/positions-c";
 import { positionsD } from "../src/data/bibliotheque/positions-d";
+import { positionsE } from "../src/data/bibliotheque/positions-e";
+import passages from "../src/data/bibliotheque/passages.json";
 import { themes } from "../src/data/bibliotheque/themes";
 let bad = 0;
 const err = (m: string) => { bad++; console.error("✗", m); };
@@ -36,7 +38,7 @@ for (const q of argumentQuestions) if (q.answer >= q.options.length) err(`argume
 // Bibliothèque (mode sans IA)
 let nPositions = 0;
 const perPhilo = new Map<string, number>();
-for (const [t, bySlug] of [positionsA, positionsB, positionsC, positionsD].flatMap((b) => Object.entries(b))) {
+for (const [t, bySlug] of [positionsA, positionsB, positionsC, positionsD, positionsE].flatMap((b) => Object.entries(b))) {
   if (!themes.some((x) => x.id === t)) err(`bibliothèque → thème inconnu ${t}`);
   for (const [s, text] of Object.entries(bySlug)) {
     if (!philosopherBySlug[s]) err(`bibliothèque ${t} → philo ${s}`);
@@ -46,8 +48,22 @@ for (const [t, bySlug] of [positionsA, positionsB, positionsC, positionsD].flatM
   }
 }
 for (const t of themes) for (const c of t.concepts) if (!conceptBySlug[c]) err(`thème ${t.id} → concept ${c}`);
+let nPassages = 0;
+for (const [s, list] of Object.entries(passages.passages)) {
+  if (!philosopherBySlug[s]) err(`passages → philo ${s}`);
+  const texts = new Set<string>();
+  for (const [text, source, ids] of list as [string, number, string][]) {
+    nPassages++;
+    const where = `passage ${s} « ${text.slice(0, 50)} »`;
+    if (!passages.sources[source]) err(`${where} → source manquante`);
+    if (texts.has(text)) err(`${where} → doublon`);
+    texts.add(text);
+    for (const t of ids.split(" ")) if (!themes.some((x) => x.id === t)) err(`${where} → thème ${t}`);
+    if (/\d|[<>{}[\]|*#]|http/.test(text) || text.length < 25 || text.length > 540) err(`${where} → texte mal nettoyé`);
+  }
+}
 const thin = philosophers.filter((p) => (perPhilo.get(p.slug) ?? 0) < 3).map((p) => `${p.slug} (${perPhilo.get(p.slug) ?? 0})`);
 if (thin.length) console.warn(`Bibliothèque : moins de 3 positions pour ${thin.join(", ")}`);
-console.log(`Bibliothèque : ${themes.length} thèmes, ${nPositions} positions`);
+console.log(`Bibliothèque : ${themes.length} thèmes, ${nPositions} positions, ${nPassages} passages d'œuvres`);
 console.log(`${philosophers.length} philosophes, ${concepts.length} concepts, ${paths.length} parcours, ${paths.reduce((n,p)=>n+p.lessons.length,0)} leçons — ${bad} erreur(s)`);
 process.exit(bad ? 1 : 0);

@@ -2,7 +2,8 @@
 import { philosopherBySlug, philosophers } from "@/data/philosophers";
 import type { AgoraFormat } from "@/lib/modes";
 import type { Philosopher } from "@/lib/types";
-import { conceptsFor, detectThemes, ideasFor, positionOf, themesOf, voicesOn } from "./knowledge";
+import { cite, conceptsFor, detectThemes, distinctThemes, ideasFor, passageFor, positionOf, themesOf, voicesOn } from "./knowledge";
+import { searchPassages } from "./search";
 import { detectSchema, schemas } from "./schemas";
 import { firstSentence, normalize, overlap, rng, uncap, words } from "./text";
 
@@ -52,6 +53,10 @@ export function offlineAgora(a: Philosopher, b: Philosopher, topic: string, tran
   const motifs = (t?.motifs ?? ["feu"]).slice(0, 2).join(", ");
   const out: string[] = [];
 
+  // Une pièce au dossier : un passage exact, une fois sur deux, jamais deux fois le même.
+  const proof = r.next() < 0.6 ? passageFor(speaker, topic, detectThemes(topic).slice(0, 2).map((x) => x.theme.id), (x) => usedIn(transcript, x) || normalize(arg).includes(normalize(x).slice(0, 30))) : undefined;
+  const proofBlock = proof && proof.text.length < 320 ? [`> « ${proof.text} »\n> — ${proof.source}`] : [];
+
   if (format === "interrogatoire") {
     const asker = speaker === a;
     if (asker) {
@@ -65,7 +70,7 @@ export function offlineAgora(a: Philosopher, b: Philosopher, topic: string, tran
       return `[[scène: ${motifs}]]\n\n${out.join("\n\n")}`;
     }
     out.push(r.pick([`Je réponds franchement.`, `Ta question est juste, voici ma réponse.`, `Je ne fuirai pas ta question.`]));
-    out.push(arg);
+    out.push(arg, ...proofBlock);
     return `[[scène: ${motifs}]]\n\n${out.join("\n\n")}`;
   }
 
@@ -73,18 +78,18 @@ export function offlineAgora(a: Philosopher, b: Philosopher, topic: string, tran
 
   if (format === "disputatio" && lastOther) {
     out.push(`**Objection :** ${fromStudent ? "l'élève soutient" : `${opp.name} soutient`} que ${uncap(quoteOf(lastOther)).replace(/[.!?…]$/, "")}.`);
-    out.push(`**Réponse :** je distingue. ${arg}`);
+    out.push(`**Réponse :** je distingue. ${arg}`, ...proofBlock);
     out.push(`${opp.name}, ${uncap(t ? r.pick(t.questions) : "que réponds-tu à cette distinction ?")}`);
     return `[[scène: ${motifs}]]\n\n${out.join("\n\n")}`;
   }
 
   if (!transcript.length) {
     out.push(`${r.pick(["Puisqu'il faut ouvrir le débat", "Je commence, si tu le permets", "Entrons dans le vif"])}, ${opp.name}. La question est : « ${topic} »${/[?!.…]$/.test(topic) ? "" : "."}`);
-    out.push(arg);
+    out.push(arg, ...proofBlock);
     out.push(`Voilà ma position. ${opp.name}, je sais que tu penses autrement : dis-nous pourquoi.`);
   } else {
     if (lastOther && !fromStudent) out.push(`${opp.name}, tu dis : « ${quoteOf(lastOther)} » ${r.pick(["Je ne peux pas te suivre.", "C'est là que nous nous séparons.", "Je t'accorde une part de vérité, mais une part seulement."])}`);
-    out.push(arg);
+    out.push(arg, ...proofBlock);
     out.push(r.pick([`Réponds à cela, ${opp.name}.`, `${opp.name}, ${uncap(t ? r.pick(t.questions) : "qu'opposes-tu à cela ?")}`, `Je te retourne la question, ${opp.name} : sur quoi fondes-tu ta position ?`]));
   }
   return `[[scène: ${motifs}]]\n\n${out.join("\n\n")}`;
@@ -188,6 +193,16 @@ export function offlineAtelier(d: { subject: string; terms?: string; problem?: s
     : "- Cherche dans le lexique une notion liée au sujet, et un auteur qui l'a pensée.";
   const example = t ? `\n- Un exemple à travailler : ${t.examples[0]}` : "";
 
+  // Des citations exactes à commenter, d'auteurs différents.
+  const ids = distinctThemes(subject).slice(0, 2).map((x) => x.theme.id);
+  const cited = new Set<string>();
+  const quotes = (ids.length ? searchPassages(subject, { themes: ids }) : [])
+    .filter((f) => f.item.themes.includes(ids[0]) && (f.item.famous || f.share >= 0.35) && f.item.text.length < 300)
+    .filter((f) => !cited.has(f.item.slug) && cited.add(f.item.slug))
+    .slice(0, 3)
+    .map((f) => ({ who: philosopherBySlug[f.item.slug], ...cite(f.item) }))
+    .filter((x) => x.who);
+
   // Le type de sujet commande la méthode.
   const schemaId = detectSchema(subject.includes("?") ? subject : `${subject} ?`, detectThemes(subject).length >= 2 ? 2 : 1);
   const sc = schemas[schemaId];
@@ -210,6 +225,7 @@ export function offlineAtelier(d: { subject: string; terms?: string; problem?: s
     `**La problématique** : ${problemText}`,
     `**Le plan** : ${planText}`,
     `**Pistes**\n${pistes}${example}`,
+    ...(quotes.length ? [`**Citations exactes à exploiter** (explique-les, ne les empile pas)\n${quotes.map((x) => `- ${x.who.name} : « ${x.text} » (${x.source.replace(/^Platon, /, "")})`).join("\n")}`] : []),
     `**Le conseil du jour** : ${advice[0]?.text ?? "ton travail préparatoire est solide ; passe à la rédaction de l'introduction et de la première partie."}`,
     `*Relecture automatique de la bibliothèque : elle vérifie la méthode, pas la finesse de ta pensée.*`,
   ].join("\n\n");

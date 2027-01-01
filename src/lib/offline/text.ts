@@ -3,6 +3,7 @@
 export function normalize(s: string): string {
   return s
     .toLowerCase()
+    .replace(/[’ʼ]/g, "'")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/œ/g, "oe")
@@ -89,11 +90,19 @@ export const uncap = (s: string) => (s && /^[A-ZÀ-Ý]['’a-zà-ÿ ]/.test(s) &
 
 /** Contractions françaises oubliées par l'assemblage des phrases (« de le travail » → « du travail »). */
 export function fixFrench(s: string): string {
+  // Les citations (lignes « > ») sont authentiques : on n'y touche jamais.
   return s
-    .replace(/\bde le (?=[^aeiouyhéèêàâîôû])/gi, (m) => (m[0] === "D" ? "Du " : "du "))
-    .replace(/\bde les\b/gi, (m) => (m[0] === "D" ? "Des" : "des"))
-    .replace(/\bà le (?=[^aeiouyhéèêàâîôû])/gi, (m) => (m[0] === "À" ? "Au " : "au "))
-    .replace(/\bà les\b/gi, (m) => (m[0] === "À" ? "Aux" : "aux"))
-    .replace(/\bde ([aeiouyéèêàâîôû])/gi, (m, v) => `${m[0] === "D" ? "D" : "d"}'${v}`)
-    .replace(/\bque ([aeiouyéèêàâîôû])/gi, (m, v) => `${m[0] === "Q" ? "Q" : "q"}u'${v}`);
+    .split(/^(>.*)$/m)
+    .map((part) => (part.startsWith(">") ? part : contract(part)))
+    .join("");
+}
+
+function contract(s: string): string {
+  return s
+    .replace(/(?<!\p{L})de le (?=[^aeiouyhéèêàâîôû])/giu, (m) => (m[0] === "D" ? "Du " : "du "))
+    .replace(/(?<!\p{L})de les(?!\p{L})/giu, (m) => (m[0] === "D" ? "Des" : "des"))
+    .replace(/(?<!\p{L})à le (?=[^aeiouyhéèêàâîôû])/giu, (m) => (m[0] === "À" ? "Au " : "au "))
+    .replace(/(?<!\p{L})à les(?!\p{L})/giu, (m) => (m[0] === "À" ? "Aux" : "aux"))
+    .replace(/(?<!\p{L})de ([aeiouyéèêàâîôû])/giu, (m, v) => `${m[0] === "D" ? "D" : "d"}'${v}`)
+    .replace(/(?<!\p{L})que ([aeiouyéèêàâîôû])/giu, (m, v) => `${m[0] === "Q" ? "Q" : "q"}u'${v}`);
 }
