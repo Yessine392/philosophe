@@ -63,7 +63,7 @@ export function Nav() {
     <div className="fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3 sm:px-4 sm:pt-4">
       <nav
         aria-label="Navigation principale"
-        className={`flex w-full max-w-6xl items-center justify-between gap-4 rounded-full px-4 py-2.5 transition-all duration-500 sm:px-5 ${
+        className={`flex w-full max-w-7xl items-center justify-between gap-3 rounded-full px-4 py-2.5 transition-all duration-500 sm:px-5 ${
           scrolled || open ? "glass bg-ink-950/85 shadow-2xl shadow-black/40" : "border border-transparent"
         }`}
       >
@@ -76,7 +76,7 @@ export function Nav() {
                 <Link
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative block rounded-full px-4 py-2 text-sm transition-colors ${
+                  className={`relative block rounded-full px-2 py-2 text-sm whitespace-nowrap transition-colors xl:px-3.5 ${
                     active ? "text-white" : "text-white/65 hover:text-white"
                   }`}
                 >
@@ -96,13 +96,13 @@ export function Nav() {
         <div className="flex items-center gap-1 sm:gap-2">
           <button
             onClick={openSearch}
-            className="group grid h-10 w-10 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white xl:flex xl:w-auto xl:gap-2 xl:border xl:border-white/10 xl:pr-2 xl:pl-3.5"
+            className="group grid h-10 w-10 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white 2xl:flex 2xl:w-auto 2xl:gap-2 2xl:border 2xl:border-white/10 2xl:pr-2 2xl:pl-3.5"
             aria-label="Rechercher (Ctrl+K)"
             title="Rechercher (⌘K)"
           >
             <Search size={18} />
-            <span className="hidden text-sm text-white/55 xl:inline">Rechercher</span>
-            <kbd className="hidden rounded-md border border-white/10 px-1.5 py-0.5 font-sans text-[10px] text-white/50 xl:inline">⌘K</kbd>
+            <span className="hidden text-sm text-white/55 2xl:inline">Rechercher</span>
+            <kbd className="hidden rounded-md border border-white/10 px-1.5 py-0.5 font-sans text-[10px] text-white/50 2xl:inline">⌘K</kbd>
           </button>
           <div className="hidden items-center rounded-full border border-white/10 sm:flex">
             <button
@@ -160,7 +160,7 @@ export function Nav() {
                 {rank.index + 1}
               </span>
             </span>
-            <span className="hidden text-gold-200 sm:inline">{rank.title}</span>
+            <span className="hidden whitespace-nowrap text-gold-200 sm:inline lg:hidden xl:inline">{rank.title}</span>
           </Link>
           <button
             className="grid h-10 w-10 place-items-center rounded-full text-white/80 hover:bg-white/10 lg:hidden"

@@ -45,7 +45,7 @@ export const schemas: Record<SchemaId, Schema> = {
     openers: [
       (a) => `Tu demandes ce qu'est ${a}. C'est la question la plus simple en apparence, et la plus difficile.`,
       (a) => `Qu'est-ce que ${a} ? Méfie-toi des définitions qui viennent trop vite : elles cachent souvent un préjugé.`,
-      (a) => `Définir ${a}, c'est le séparer de ce qui lui ressemble. Voici la ligne que je trace.`,
+      (a) => `Définir ${a}, c'est tracer une ligne entre la chose et ce qui lui ressemble. Voici la mienne.`,
     ],
     questions: [
       (a) => `Ta définition de ${a} tient-elle devant un contre-exemple ? Cherche-en un.`,
@@ -124,12 +124,12 @@ export const schemas: Record<SchemaId, Schema> = {
     lens: "Quand deux notions sont mises en rapport, demande si l'une est la condition de l'autre, son obstacle, son effet, ou si elles sont simplement indépendantes. Le problème est dans le lien, pas dans chaque notion prise à part.",
     trap: "traiter les deux notions séparément sans penser leur lien",
     openers: [
-      (a, b) => `Tu mets en rapport ${a} et ${b}. Toute la question est de savoir si l'un est la condition, l'obstacle ou la conséquence de l'autre.`,
+      (a, b) => `Tu mets en rapport ${a} et ${b}. Toute la question est dans le lien : condition, obstacle ou conséquence ?`,
       (a, b) => `${a} et ${b} : deux mots que l'on associe vite. Je vais les tenir ensemble, puis voir s'ils se séparent.`,
     ],
     questions: [
       (a, b) => `Peut-on avoir ${a} sans ${b ?? "l'autre"} ? Et l'inverse ?`,
-      (a, b) => `${b ? `${b[0].toUpperCase()}${b.slice(1)}` : "L'un"} est-il la condition de ${a}, ou son obstacle ?`,
+      (a, b) => `Entre ${a} et ${b ?? "l'autre"}, lequel rend l'autre possible, et lequel lui fait obstacle ?`,
       () => `Qu'est-ce qui, selon toi, relie vraiment ces deux notions ?`,
     ],
     method: "Pour un sujet qui met deux notions en rapport, le problème est dans le lien : l'une est-elle condition, obstacle ou conséquence de l'autre ? Ton plan peut parcourir ces trois rapports.",
@@ -140,7 +140,7 @@ export const schemas: Record<SchemaId, Schema> = {
     lens: "« Pourquoi » peut demander une cause (ce qui produit), une raison (ce qui justifie) ou une fin (ce en vue de quoi). La science répond à la première, la philosophie surtout aux deux autres.",
     trap: "confondre la cause d'un fait et sa justification",
     openers: [
-      (a) => `Pourquoi ? Voilà le mot par lequel commence la philosophie. Mais demandes-tu ce qui produit ${a}, ce qui le justifie, ou ce en vue de quoi il existe ?`,
+      (a) => `Pourquoi ? Voilà le mot par lequel commence la philosophie. S'agissant de ${a}, cherches-tu la cause, la justification ou le but ?`,
       (a) => `Tu cherches l'origine. Pour ${a}, je distinguerai la cause, qui explique, et la raison, qui justifie.`,
     ],
     questions: [
@@ -156,7 +156,7 @@ export const schemas: Record<SchemaId, Schema> = {
     lens: "Demander à quoi sert une chose, c'est supposer qu'elle doit servir. Or certaines choses valent par elles-mêmes, et c'est peut-être leur dignité de ne servir à rien.",
     trap: "réduire toute valeur à l'utilité",
     openers: [
-      (a) => `À quoi sert ${a} ? Ta question suppose qu'il doit servir. Je commencerai par répondre, puis je mettrai en doute cette supposition.`,
+      (a) => `À quoi sert ${a} ? Ta question suppose que tout doit servir. Je commencerai par répondre, puis je mettrai en doute cette supposition.`,
       (a) => `Tu demandes l'utilité de ${a}. Mais il y a des choses qu'on fait pour elles-mêmes, et ce sont souvent les plus précieuses.`,
     ],
     questions: [
@@ -188,7 +188,7 @@ export const schemas: Record<SchemaId, Schema> = {
     lens: "Pour décider si une chose existe, il faut savoir quel genre de preuve on accepte : ce que l'on voit, ce que l'on démontre, ce que l'on éprouve. Chaque réponse dépend de ce critère.",
     trap: "exiger pour toute chose le même genre de preuve",
     openers: [
-      (a) => `${a[0].toUpperCase()}${a.slice(1)} existe-t-il vraiment ? Avant de répondre, demande-toi quelle preuve te suffirait.`,
+      (a) => `Tu demandes si ${a}, cela existe vraiment. Avant de répondre, demande-toi quelle preuve te suffirait.`,
       (a) => `Exister… Une pierre existe, un nombre existe, un amour existe : pas de la même façon. Pour ${a}, voici ce que j'en pense.`,
     ],
     questions: [
@@ -241,7 +241,7 @@ export const schemas: Record<SchemaId, Schema> = {
   },
 };
 
-const EMOTION = /\b(peur|triste|tristesse|angoiss\w*|anxi\w*|seul|seule|deprim\w*|perdu|perdue|stress\w*|colere|mal a l'aise|souffr\w*|chagrin|ennui|m'ennuie|jalou\w*|honte|coupable|regret\w*|inquiet\w*|epuise\w*|fatigue\w*|n'arrive pas|j'arrive pas|je n'y arrive)\b/;
+const EMOTION = /\b(peur|triste|tristesse|angoiss\w*|anxi\w*|seul|seule|deprim\w*|perdu|perdue|stress\w*|colere|mal a l'aise|souffr\w*|chagrin|ennui|m'ennuie|jalou\w*|honte|coupable|regret\w*|inquiet\w*|epuise\w*|fatigue\w*|procrastin\w*|insatisfait\w*|m'a quitte\w*|rupture|demotiv\w*|n'arrive pas|j'arrive pas|je n'y arrive)\b/;
 
 /** Reconnaît le schéma d'une question. `notions` = nombre de thèmes repérés. */
 export function detectSchema(text: string, notions: number): SchemaId {

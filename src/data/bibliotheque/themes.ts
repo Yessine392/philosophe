@@ -4,6 +4,7 @@
  * des distinctions, des expériences de pensée et des questions de relance.
  */
 import type { Motif } from "@/data/tableaux";
+import { themesPlus } from "./themes-plus";
 
 export interface Theme {
   id: string;
@@ -19,9 +20,12 @@ export interface Theme {
   examples: string[];
   /** Questions pour relancer l'élève. */
   questions: string[];
+  /** Poids d'un thème précis face aux thèmes généraux (1 par défaut). */
+  poids?: number;
 }
 
-export const themes: Theme[] = [
+/** Les thèmes généraux. */
+const themesGeneraux: Theme[] = [
   {
     id: "bonheur",
     label: "le bonheur",
@@ -111,7 +115,7 @@ export const themes: Theme[] = [
   {
     id: "justice",
     label: "la justice",
-    stems: ["justic", "juste", "injust", "equit", "egalit", "inegal", "droit", "loi", "lois", "puni", "peine", "prison", "merite", "partag", "redistrib"],
+    stems: ["justic", "juste", "injust", "equit", "egalit", "inegal", "droit", "loi", "lois", "puni", "peine", "merite", "partag", "redistrib"],
     motifs: ["lumiere", "soleil"],
     concepts: ["justice", "contrat-social", "volonte-generale", "pouvoir", "vertu"],
     distinctions: [
@@ -274,7 +278,7 @@ export const themes: Theme[] = [
   {
     id: "soi",
     label: "le moi et la conscience",
-    stems: ["moi", "soi", "soi-meme", "devenir soi", "conscien", "identit", "personn", "esprit", "ame", "inconscien", "sujet", "individu", "ego", "corps", "cerveau", "introspec", "connais-toi"],
+    stems: ["moi", "soi", "soi-meme", "devenir soi", "conscien", "identit", "personn", "esprit", "ame", "inconscien", "sujet", "individu", "ego", "corps", "cerveau", "introspec", "connais-toi", "qui suis", "qui sommes"],
     motifs: ["lumiere", "ombres", "lune"],
     concepts: ["soi", "cogito", "ame", "conatus", "existence"],
     distinctions: [
@@ -435,7 +439,7 @@ export const themes: Theme[] = [
   {
     id: "sens",
     label: "le sens de la vie",
-    stems: ["sens de la vie", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
+    stems: ["sens de la vie", "la vie a", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
     motifs: ["etoiles", "mer", "aube"],
     concepts: ["absurde", "existence", "nihilisme", "revolte", "choix"],
     distinctions: [
@@ -669,7 +673,7 @@ export const themes: Theme[] = [
   {
     id: "egalite",
     label: "l'égalité et la domination",
-    stems: ["egalit", "inegal", "racis", "discrimin", "esclavag", "domina", "oppress", "colonis", "privileg", "classe sociale", "pauvret", "exclu", "minorit", "dignit", "droits de l'homme"],
+    stems: ["egalit", "egaux", "inegal", "inegaux", "racis", "discrimin", "esclavag", "domina", "oppress", "colonis", "privileg", "classe sociale", "pauvret", "exclu", "minorit", "dignit", "droits de l'homme"],
     motifs: ["feu", "aube"],
     concepts: ["egalite-des-sexes", "reconnaissance", "alienation", "justice"],
     distinctions: [
@@ -767,5 +771,8 @@ export const themes: Theme[] = [
     ],
   },
 ];
+
+/** Tous les thèmes : les précis d'abord, pour que les égalités leur reviennent. */
+export const themes: Theme[] = [...themesPlus, ...themesGeneraux];
 
 export const themeById = Object.fromEntries(themes.map((t) => [t.id, t])) as Record<string, Theme>;

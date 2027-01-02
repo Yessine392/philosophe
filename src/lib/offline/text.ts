@@ -3,6 +3,7 @@
 export function normalize(s: string): string {
   return s
     .toLowerCase()
+    .replace(/[’ʼ]/g, "'")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/œ/g, "oe")
@@ -81,6 +82,23 @@ export function firstSentence(s: string, max = 220): string {
   return out.length > max ? out.slice(0, max).replace(/\s+\S*$/, "") + "…" : out;
 }
 
+/** Les phrases d'un texte. */
+export const sentencesOf = (s: string) => (s.match(/[^.!?…]+[.!?…]+/g) ?? [s]).map((x) => x.trim()).filter(Boolean);
+
+/** La première phrase qui affirme quelque chose (une question ne résume pas une thèse), coupée proprement. */
+export function thesisOf(s: string, max = 200): string {
+  const list = sentencesOf(s.replace(/[*_]/g, "").replace(/\s+/g, " ").trim());
+  // « Pourquoi… ? Non par…, mais… » : la question et sa réponse ne se séparent pas.
+  const joined = list[0]?.endsWith("?") && /^(non|oui|parce|nullement|jamais)(?![\p{L}])/iu.test(list[1] ?? "") ? `${list[0]} ${list[1]}` : "";
+  if (joined && joined.length <= max + 60) return joined;
+  const best = list.find((x) => x.length > 24 && !x.endsWith("?")) ?? list[0] ?? s;
+  return best.length > max ? best.slice(0, max).replace(/[\s,;:]+\S*$/, "") + "…" : best;
+}
+
+/** Une phrase qui se comprend sans ce qui la précède. */
+export const standsAlone = (x: string) =>
+  !/^(il|elle|ils|elles|cela|ce|cet|cette|ces|c'est|et|mais|donc|car|alors|pourtant|or|ainsi|voilà|là|l'un|l'une|l'autre|son|sa|ses|leur|leurs|en|y|le premier|le second|la première|la seconde|dans les deux|les deux)(?![\p{L}])/iu.test(x) && !/\b(donc|aussi|alors|encore)\b/i.test(x.slice(0, 60));
+
 /** Met une majuscule à la première lettre. */
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 /** Met une minuscule à la première lettre, sauf sigle ou nom propre probable. */
@@ -89,11 +107,23 @@ export const uncap = (s: string) => (s && /^[A-ZÀ-Ý]['’a-zà-ÿ ]/.test(s) &
 
 /** Contractions françaises oubliées par l'assemblage des phrases (« de le travail » → « du travail »). */
 export function fixFrench(s: string): string {
+  // Les citations (lignes « > ») sont authentiques : on n'y touche jamais.
   return s
-    .replace(/\bde le (?=[^aeiouyhéèêàâîôû])/gi, (m) => (m[0] === "D" ? "Du " : "du "))
-    .replace(/\bde les\b/gi, (m) => (m[0] === "D" ? "Des" : "des"))
-    .replace(/\bà le (?=[^aeiouyhéèêàâîôû])/gi, (m) => (m[0] === "À" ? "Au " : "au "))
-    .replace(/\bà les\b/gi, (m) => (m[0] === "À" ? "Aux" : "aux"))
-    .replace(/\bde ([aeiouyéèêàâîôû])/gi, (m, v) => `${m[0] === "D" ? "D" : "d"}'${v}`)
-    .replace(/\bque ([aeiouyéèêàâîôû])/gi, (m, v) => `${m[0] === "Q" ? "Q" : "q"}u'${v}`);
+    .split(/^(>.*)$/m)
+    .map((part) => (part.startsWith(">") ? part : contract(part)))
+    .join("");
+}
+
+/** « de le transformer » : devant un infinitif, « le » est un pronom et ne se contracte pas. */
+const PRONOUN = /^(?!(?:rire|désir|plaisir|pouvoir|savoir|devoir|souvenir|avenir|loisir|métier|danger|maître|caractère|mystère|genre|nombre|livre|libre|centre|ordre|être|membre|monastère)s?(?!\p{L}))\p{L}+(?:er|ir|re)(?!\p{L})/iu;
+const article = (to: string) => (m: string, next: string) => (PRONOUN.test(next) ? m : `${/\p{Lu}/u.test(m[0]) ? to[0].toUpperCase() + to.slice(1) : to} ${next}`);
+
+function contract(s: string): string {
+  return s
+    .replace(/(?<!\p{L})de le (?=[^aeiouyhéèêàâîôû])(\p{L}+)/giu, article("du"))
+    .replace(/(?<!\p{L})de les (\p{L}+)/giu, article("des"))
+    .replace(/(?<!\p{L})à le (?=[^aeiouyhéèêàâîôû])(\p{L}+)/giu, article("au"))
+    .replace(/(?<!\p{L})à les (\p{L}+)/giu, article("aux"))
+    .replace(/(?<!\p{L})de ([aeiouyéèêàâîôû])/giu, (m, v) => `${m[0] === "D" ? "D" : "d"}'${v}`)
+    .replace(/(?<!\p{L})que ([aeiouyéèêàâîôû])/giu, (m, v) => `${m[0] === "Q" ? "Q" : "q"}u'${v}`);
 }

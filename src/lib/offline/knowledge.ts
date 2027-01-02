@@ -5,12 +5,15 @@ import { positionsA } from "@/data/bibliotheque/positions-a";
 import { positionsB } from "@/data/bibliotheque/positions-b";
 import { positionsC } from "@/data/bibliotheque/positions-c";
 import { positionsD } from "@/data/bibliotheque/positions-d";
+import { positionsE } from "@/data/bibliotheque/positions-e";
+import { positionsF } from "@/data/bibliotheque/positions-f";
 import { themeById, themes, type Theme } from "@/data/bibliotheque/themes";
 import { visAVis } from "@/data/bibliotheque/vis-a-vis";
 import type { Concept, Philosopher } from "@/lib/types";
+import { Index, fittingPassage, type Passage } from "./search";
 import { normalize, overlap, words } from "./text";
 
-const positions: Record<string, Record<string, string>> = mergePositions(positionsA, positionsB, positionsC, positionsD);
+const positions: Record<string, Record<string, string>> = mergePositions(positionsA, positionsB, positionsC, positionsD, positionsE, positionsF);
 
 function mergePositions(...all: Record<string, Record<string, string>>[]) {
   const out: Record<string, Record<string, string>> = {};
@@ -42,27 +45,85 @@ function matches(ws: string[], text: string, stem: string): boolean {
   return ws.some((w) => w.startsWith(stem));
 }
 
+export interface Detected {
+  theme: Theme;
+  score: number;
+  /** Les racines du thème trouvées dans le texte. */
+  hits: string[];
+}
+
+/** Tournures où « temps » ne parle pas du temps (« je n'ai pas le temps », « tout le temps »). */
+const IDIOMS = /\b(?:(?:plus|pas|jamais|trop peu) (?:assez )?(?:le |de |du )?temps|tout le temps|en meme temps|de temps en temps|la plupart du temps)\b/g;
+
+/** Le nom par lequel on s'adresse à lui. */
+export const callName = (p: Philosopher) => p.name.match(/\((?:le |la )?([^)]+)\)/)?.[1] ?? p.name;
+
 /** Les thèmes d'un texte, du plus au moins probable. */
-export function detectThemes(text: string): { theme: Theme; score: number }[] {
+export function detectThemes(raw: string): Detected[] {
+  const text = normalize(raw).replace(IDIOMS, " ");
   const ws = words(text);
   const norm = ` ${normalize(text)} `;
   const extra = /\bia\b/.test(norm) ? ["intelligence artific"] : [];
+  const tail = ws.slice(-1);
   return themes
     .map((theme) => {
       let score = 0;
-      const tail = ws.slice(-1);
+      const hits: string[] = [];
       for (const stem of [...theme.stems, ...extra.filter(() => theme.id === "technique")]) {
         if (!matches(ws, norm, stem)) continue;
-        score += stem.length > 5 ? 1.5 : 1;
+        hits.push(stem);
+        // Une expression entière (« peine de mort ») est un indice bien plus sûr qu'un mot isolé.
+        score += stem.trim().includes(" ") ? 2.5 : stem.length > 5 ? 1.5 : 1;
         // En français, l'objet de la question vient souvent en dernier : « Faut-il respecter les traditions ? »
         if (!stem.includes(" ") && matches(tail, "", stem)) score += 0.5;
       }
       // Le nom même du thème compte double.
       if (ws.some((w) => normalize(theme.label).includes(w) && w.length > 4)) score += 1;
-      return { theme, score };
+      // Un thème précis (« la jalousie ») l'emporte sur un thème général (« les émotions »).
+      return { theme, score: score * (theme.poids ?? 1), hits };
     })
     .filter((t) => t.score > 0)
     .sort((a, b) => b.score - a.score);
+}
+
+/** Les notions distinctes d'un texte : deux thèmes éveillés par le même mot n'en font qu'une. */
+export function distinctThemes(text: string): Detected[] {
+  const out: Detected[] = [];
+  const seen: string[] = [];
+  for (const d of detectThemes(text)) {
+    if (d.hits.length && d.hits.every((h) => seen.some((s) => s.startsWith(h) || h.startsWith(s)))) continue;
+    seen.push(...d.hits);
+    out.push(d);
+  }
+  return out;
+}
+
+let themeIndex: Index<Theme> | null = null;
+
+/** Quand aucun mot-clé ne répond : le thème dont les textes ressemblent le plus à la question. */
+export function nearestTheme(text: string): Theme | undefined {
+  themeIndex ??= new Index(themes, (t) => [t.label, t.label, ...t.questions, ...t.distinctions, ...t.examples, ...Object.values(positions[t.id] ?? {})].join(" "));
+  const best = themeIndex.search(text)[0];
+  return best && best.share >= 0.5 && best.score >= 2.5 ? best.item : undefined;
+}
+
+/** Un passage authentique de ce philosophe sur la question, présenté comme une citation. */
+export function passageFor(p: Philosopher, text: string, themeIds: string[], skip: (t: string) => boolean = () => false): { text: string; source: string } | undefined {
+  const found = fittingPassage(text, { slug: p.slug, themes: themeIds, skip: (x) => skip(x.text) });
+  return found && cite(found);
+}
+
+/** La référence d'un passage, titre en italique. Socrate n'a rien écrit : c'est Platon qui le fait parler. */
+export function cite(x: Passage): { text: string; source: string } {
+  const title = x.source.match(/^[^,(]+/)![0].trim();
+  const who = x.slug === "socrate" ? "Platon, " : "";
+  return { text: x.text, source: `${who}*${title}*${x.source.slice(title.length)}` };
+}
+
+/** Les positions de ce philosophe les plus proches d'une phrase, quel que soit leur thème. */
+export function positionsNear(p: Philosopher, text: string): { theme: Theme; text: string }[] {
+  const list = themesOf(p.slug).map((t) => ({ theme: t, text: positionOf(p.slug, t.id)! }));
+  return new Index(list, (x) => `${x.theme.label} ${x.text}`).search(text).filter((f) => f.share >= 0.3).map((f) => f.item);
 }
 
 export const theme = (id: string) => themeById[id];
