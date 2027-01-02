@@ -243,18 +243,23 @@ export const schemas: Record<SchemaId, Schema> = {
 
 const EMOTION = /\b(peur|triste|tristesse|angoiss\w*|anxi\w*|seul|seule|deprim\w*|perdu|perdue|stress\w*|colere|mal a l'aise|souffr\w*|chagrin|ennui|m'ennuie|jalou\w*|honte|coupable|regret\w*|inquiet\w*|epuise\w*|fatigue\w*|procrastin\w*|insatisfait\w*|m'a quitte\w*|rupture|demotiv\w*|n'arrive pas|j'arrive pas|je n'y arrive)\b/;
 
+/** Un proche, un lieu de sa vie, un état : l'élève ne parle pas en général. */
+const PERSONAL =
+  /\b((?:mes|mon|ma) (?:parents?|pere|mere|famille|frere|soeur|copain|copine|mec|meuf|ex|mari|femme|boss|patron\w*|chef|collegues?|potes?|amis?|amie|meilleure? amie?|prof|enfants?|fils|fille|chien|chat|grand[- ]mere|grand[- ]pere|couple|boulot|job|taf) .*(?:mort|morte|malade|comprenn?\w*|saoule\w*|soule\w*|enerve\w*|trompe\w*|quitte\w*|laisse\w*|menti|trahi\w*|veulent|veut|deteste\w*|ignore\w*|largue\w*|manque\w*|critique\w*|parle\w* plus)|(?:mes|mon|ma) .{2,30} m'(?:a|ont) |j'en ai (?:marre|assez|plein)|ras le bol|je me (?:trouve|sens|deteste|compare|demande si je)|personne ne? ?m'aime|je suis (?:amoureu\w*|nul|nulle|moche|laid\w*|rate\w*|trop stress\w*|a bout|creve\w*|malheureu\w*|decu\w*)|(?:pas|plus) (?:a |reussi a )?dormir|(?:pas|plus|aucun) d?'?amis?|(?:pas|plus) quoi faire|je galere\w*|je rate tout|m'angoisse\w*|me rend\w* (?:triste|fou|folle|malade|dingue))\b/;
+
 /** Reconnaît le schéma d'une question. `notions` = nombre de thèmes repérés. */
 export function detectSchema(text: string, notions: number): SchemaId {
   const n = ` ${normalize(text).replace(/\s+/g, " ")} `;
   const isQ = text.includes("?");
   const firstPerson = /\b(je|j'|moi|mon|ma|mes|me|m')\b/.test(n) || /\bj'/.test(n);
   if (firstPerson && EMOTION.test(n)) return "vecu";
+  if (!/\b(faut-il|peut-on|doit-on|dois-je|puis-je)\b/.test(n) && PERSONAL.test(n)) return "vecu";
   if (/\b(qu'est-ce que|qu'est ce que|c'est quoi|que signifie|que veut dire|definition|qu'appelle-t-on|qu'est-ce qu'|qu'est ce qu')/.test(n) && !/\b(qu'est-ce qui|qu'est ce qui)\b/.test(n)) return "definition";
   if (/\b(a quoi (sert|servent|bon)|pour quoi faire|quel est le but|quelle est l'utilite|sert-il|sert-elle|servent-ils)\b/.test(n)) return "finalite";
   if (/\b(faut-il|faudrait-il|doit-on|dois-je|devons-nous|doit-il|doit-elle|a-t-on le droit|ai-je le droit|est-il legitime|est-ce legitime|est-il permis)\b/.test(n)) return "devoir";
   if (/\b(peut-on|pouvons-nous|puis-je|peut-il|peut-elle|est-il possible|est-ce possible|pourrait-on|peut-on vraiment)\b/.test(n)) return notions >= 2 ? "relation" : "possibilite";
   if (/\b(vaut-il mieux|vaut-il|est-il preferable|est-ce mieux|est-il bon|est-ce bien|est-ce mal|a-t-il de la valeur|est-ce grave)\b/.test(n)) return "valeur";
-  if (/^\s*(comment|que faire|que dois-je faire)\b/.test(n) || /\b(comment (faire|etre|devenir|vivre|trouver|ne plus|arreter|savoir))\b/.test(n)) return "moyen";
+  if (/\b(je fais quoi|on fait quoi|quoi faire)\b/.test(n) || /^\s*(comment|que faire|que dois-je faire)\b/.test(n) || /\b(comment (faire|etre|devenir|vivre|trouver|ne plus|arreter|savoir))\b/.test(n)) return "moyen";
   if (/^\s*pourquoi\b/.test(n) || /\b(d'ou vient|d'ou viennent|qu'est-ce qui pousse|qu'est-ce qui fait que|quelle est la cause)\b/.test(n)) return "cause";
   if (/\b(existe-t-il|existe-t-elle|existent-ils|y a-t-il|est-ce reel|est-il reel|est-ce que .* existe)\b/.test(n)) return "existence";
   if (isQ && / ou (bien )?(au contraire )?[a-z]/.test(n) && n.split(" ou ").length === 2 && n.length < 160) return "alternative";

@@ -17,6 +17,20 @@ def corps(t):
     if m: t = t[:m.start()]
     return t
 
+def sans_appareil(t, editeur=()):
+    """Retire les sections écrites par un traducteur ou un éditeur : elles ne sont pas du philosophe."""
+    titre = r'NOTES?|NOTES? (?:DU|DE|DES|D[’\'])\b.*|NOTICE\b.*|AVERTISSEMENT DU TRADUCTEUR.*|TRADUCTIONS FRANÇAISES|ÉTUDES|BIBLIOGRAPHIE.*'
+    if editeur: titre += '|' + '|'.join(editeur)
+    garde = []; coupe = 0
+    for l in t.split('\n'):
+        m = re.match(r'^(#+)\s+(.*)$', l)
+        if m:
+            n = len(m.group(1)); h = re.sub(r'[\s.*_]+$|^[\s*_]+', '', m.group(2))
+            if coupe and n <= coupe: coupe = 0
+            if not coupe and re.fullmatch(titre, h, re.I) and not re.search(r'de Kant|de l’auteur', h, re.I): coupe = n
+        if not coupe: garde.append(l)
+    return '\n'.join(garde)
+
 def propre(t):
     t = re.sub(r'\[\[[^\]]*\]\]\([^)]*\)', '', t)
     for _ in range(3): t = LINK.sub(r'\1', t)

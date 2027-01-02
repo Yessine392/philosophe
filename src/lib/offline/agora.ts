@@ -4,6 +4,7 @@ import type { AgoraFormat } from "@/lib/modes";
 import type { Theme } from "@/data/bibliotheque/themes";
 import type { Philosopher } from "@/lib/types";
 import { callName, cite, conceptsFor, detectThemes, distinctThemes, ideasFor, passageFor, positionOf, positionsNear, voicesOn } from "./knowledge";
+import { HELP, inDistress, plain } from "./familier";
 import { examine, formOf, related } from "./relance";
 import { searchPassages } from "./search";
 import { detectSchema, schemas } from "./schemas";
@@ -79,7 +80,12 @@ function closers(opp: Philosopher, theirs: string, mine: string, question?: stri
   ];
 }
 
-export function offlineAgora(a: Philosopher, b: Philosopher, topic: string, transcript: Entry[], next: string, format: AgoraFormat): string {
+export function offlineAgora(a: Philosopher, b: Philosopher, rawTopic: string, rawTranscript: Entry[], next: string, format: AgoraFormat): string {
+  const topic = plain(rawTopic);
+  const isStudent = (e?: Entry) => !!e && e.speaker !== a.slug && e.speaker !== b.slug;
+  const transcript = rawTranscript.map((e) => (isStudent(e) ? { ...e, text: plain(e.text) } : e));
+  const latest = transcript[transcript.length - 1];
+  if (inDistress(topic) || (isStudent(latest) && inDistress(latest.text))) return `[[scène: aube, lumiere]]\n\n${HELP}`;
   if (next === "synthese") return synthesis(a, b, topic, transcript);
   const speaker = next === b.slug ? b : a;
   const opp = speaker === a ? b : a;

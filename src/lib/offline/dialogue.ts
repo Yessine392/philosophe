@@ -27,14 +27,12 @@ import { callName, theme,
 } from "./knowledge";
 import { exercices } from "@/data/bibliotheque/exercices";
 import { passagesOf, searchPassages } from "./search";
+import { HELP, inDistress, plain } from "./familier";
 import { coreOf, examine, formOf, greet, moveOf, related, type Move } from "./relance";
 import { detectSchema, schemas, type Schema } from "./schemas";
 import { cap, firstSentence, hash, normalize, overlap, rng, sentencesOf, standsAlone, thesisOf, uncap, words } from "./text";
 
 export type Turn = { role: "user" | "assistant"; content: string };
-
-const DISTRESS =
-  /\b(suicid\w*|me tuer|me suicider|en finir|envie de mourir|plus envie de vivre|me faire du mal|me mutiler|disparaitre pour toujours)\b/;
 
 const scene = (motifs: string[]) => `[[scène: ${[...new Set(motifs)].slice(0, 3).join(", ")}]]\n\n`;
 
@@ -83,10 +81,10 @@ type Intent = "detresse" | "salut" | "identite" | "lecture" | "citation" | "merc
 
 function intentOf(text: string): Intent {
   const n = ` ${normalize(text)} `;
-  if (DISTRESS.test(n)) return "detresse";
+  if (inDistress(text)) return "detresse";
   if (/\b(merci|au revoir|a bientot|adieu|bonne nuit)\b/.test(n) && n.length < 60) return "merci";
-  if (/^\s*(bonjour|salut|bonsoir|coucou|hello|salutations)\b/.test(n) && n.length < 40) return "salut";
-  if (/\b(qui es[- ]tu|presente[- ]toi|ta vie|ton histoire|d'ou viens|ou es[- ]tu ne|parle[- ]moi de toi)\b/.test(n)) return "identite";
+  if (/^\s*(bonjour|salut|bonsoir|coucou|hello|hey|salutations|yo|wesh|cc|slt|bjr|ca va|comment (?:ca va|vas-tu|tu vas))\b/.test(n) && n.length < 40) return "salut";
+  if (/\b(qui es[- ]tu|tu es qui|tu etais qui|c'est qui toi|presente[- ]toi|ta vie|ton histoire|d'ou viens|ou es[- ]tu ne|parle[- ]moi de toi)\b/.test(n)) return "identite";
   if (/\b(que lire|quel livre|quoi lire|tes livres|tes oeuvres|ton oeuvre|ouvrage|bibliographie|commencer par lire|lire de toi)\b/.test(n)) return "lecture";
   if (/\b(citation|une phrase de toi|cite[- ]moi|ta formule)\b/.test(n)) return "citation";
   if (/\b(exemple|concretement|illustre)\b/.test(n)) return "exemple";
@@ -188,6 +186,40 @@ function relance(p: Philosopher, turns: Turn[], last: string, move: Move, t: The
   return parts.join("\n\n");
 }
 
+const GENTLE = [
+  `Je t'écoute, et je ne vais pas faire de ta peine un exercice de logique.`,
+  `Tu le dis simplement, et c'est bien ainsi.`,
+  `Ce que tu vis là mérite mieux qu'une formule.`,
+  `Merci de me le confier. Restons-en près.`,
+];
+
+/** Il parle de sa vie : ce qui aide d'abord, un geste concret, puis une question douce. */
+function confidence(p: Philosopher, turns: Turn[], last: string, t: Theme | undefined, r: ReturnType<typeof rng>): string {
+  const fresh = (x: string) => !used(turns, x);
+  const near = felt(last);
+  const consoling = ["souffrance", "emotions", "autrui", "soi", "bonheur", "desir", "sagesse"].map((id) => theme(id));
+  const source = [...near, ...(t ? [t] : []), ...consoling].find((x) => x && positionOf(p.slug, x.id) && fresh(positionOf(p.slug, x.id)!) && gentle(firstTwo(positionOf(p.slug, x.id)!), last));
+  const parts = [r.shuffle(GENTLE).find(fresh) ?? GENTLE[0]];
+  if (source) parts.push(`${r.pick(["Voici ce qui, chez moi, peut t'aider", "Prends ceci comme un appui, non comme une leçon"])}. ${firstTwo(positionOf(p.slug, source.id)!)}`);
+  else parts.push(`Je t'ai déjà donné ce que j'avais de plus utile. À présent, c'est à toi de me dire ce que tu en gardes.`);
+  const practice = [...near, ...(source ? [source] : [])].flatMap((x) => exercices[x.id] ?? []).find(fresh);
+  if (practice) parts.push(`**Un exercice pour cette semaine** : ${practice}`);
+  const qs = schemas.vecu.questions.map((f) => f("", undefined));
+  parts.push(r.shuffle(qs).find(fresh) ?? "Veux-tu m'en dire un peu plus ?");
+  return parts.join("\n\n");
+}
+
+/** Ce qu'on ne dit pas à quelqu'un qui va mal, s'il n'en a pas parlé lui-même. */
+const HARSH = /\b(mort|morts|mortel\w*|mourir|meur\w*|tue|tuer|cadavre|poison|supplice|tombeau|mepris\w*|faibles?|esclaves?|imbecile\w*|sots?)\b/;
+const gentle = (x: string, said: string) => !HARSH.test(normalize(x)) || HARSH.test(normalize(said));
+/** Dans une confidence, le sentiment nommé passe avant le décor. */
+const FELT = ["peur", "jalousie", "honte", "rupture", "solitude", "mort", "souffrance", "emotions"];
+
+function felt(text: string): Theme[] {
+  const all = detectThemes(text).map((x) => x.theme);
+  return [...all.filter((x) => FELT.includes(x.id)), ...all.filter((x) => !FELT.includes(x.id))];
+}
+
 /** Une réponse libre (mode « Conversation »). */
 function voyage(p: Philosopher, turns: Turn[]): string {
   const last = turns[turns.length - 1].content;
@@ -200,17 +232,17 @@ function voyage(p: Philosopher, turns: Turn[]): string {
   const followUp = intent === "explique" || intent === "exemple";
   let t = followUp ? t0 : (detectThemes(last).filter((x, _, all) => x.score >= all[0].score * 0.45).map((x) => x.theme).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t0);
   // Une confidence : chercher, chez ce philosophe, ce qui console ou aide à vivre.
-  if (detectSchema(last, 1) === "vecu" && !(t && positionOf(p.slug, t.id))) {
-    t = ["souffrance", "emotions", "bonheur", "sens", "autrui", "desir"].map((id) => theme(id)).find((x) => positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!)) ?? t;
+  const personal = detectSchema(last, 1) === "vecu";
+  const speaks = (x: Theme | undefined) => !!x && !!positionOf(p.slug, x.id) && !used(turns, positionOf(p.slug, x.id)!);
+  if (personal) {
+    const kind = (x: Theme | undefined) => speaks(x) && gentle(firstTwo(positionOf(p.slug, x!.id)!), last);
+    t = [...felt(last), ...["souffrance", "emotions", "autrui", "soi", "bonheur", "sens", "desir"].map((id) => theme(id))].find(kind) ?? t;
   }
   const parts: string[] = [];
   let motifs: string[] = t?.motifs.slice(0, 2) ?? ["lumiere"];
 
   if (intent === "detresse") {
-    return (
-      scene(["aube", "lumiere"]) +
-      `Je sors un instant de mon tableau pour te parler simplement. Ce que tu écris me semble lourd, et cela compte plus que toute philosophie. Parle-en dès maintenant à quelqu'un : un proche, un médecin, ou, en France, le **3114**, le numéro national de prévention du suicide, joignable jour et nuit, gratuitement. Ailleurs, les services d'urgence locaux peuvent t'aider. Tu n'as pas à porter cela seul. Je serai là quand tu voudras reprendre notre conversation.`
-    );
+    return scene(["aube", "lumiere"]) + HELP;
   }
 
   if (intent === "merci") {
@@ -279,6 +311,14 @@ function voyage(p: Philosopher, turns: Turn[]): string {
     return scene(motifs) + parts.join("\n\n");
   }
 
+  // Une confidence au fil de l'échange : on ne dissèque pas ses mots, on l'aide.
+  const replying = turns.filter((x) => x.role === "user").length > 1;
+  const before = turns.filter((x) => x.role === "user").slice(-2)[0]?.content ?? "";
+  const stillPersonal = !personal && detectSchema(before, 1) === "vecu" && moveOf(last) === "affirmation" && formOf(last).kind === "simple" && !(detectThemes(last)[0]?.score >= 2.5);
+  // « Et je fais quoi ? » après une confidence demande de l'aide, pas une théorie du comment.
+  const asksHelp = detectSchema(before, 1) === "vecu" && words(last).length <= 3 && detectSchema(last, 1) === "moyen";
+  if (replying && intent === "question" && (asksHelp || (!last.includes("?") && (personal || stillPersonal)))) return scene(motifs) + confidence(p, turns, last, t, r);
+
   // Dès le deuxième échange, une phrase de l'élève se discute mot à mot.
   const move = moveOf(last);
   const isReply = turns.filter((x) => x.role === "user").length > 1;
@@ -316,6 +356,7 @@ function voyage(p: Philosopher, turns: Turn[]): string {
     const near = positionsNear(p, `${last} ${t.label}`).find((x) => !used(turns, x.text));
     const exact = passageFor(p, last, [t.id], (x) => used(turns, x));
     if (exact) parts.push(`Sur ${t.label}, je te donne mes mots plutôt qu'un résumé :\n\n${quoteBlock(exact)}`);
+    else if (pos) parts.push(`Sur ${t.label}, je t'ai dit ma pensée. Je la relie à ceci : ${uncap(near?.text ?? ideas[0])}`);
     else parts.push(`Sur ${t.label}, je ne veux pas te prêter une doctrine que je n'ai pas clairement défendue. Voici d'où je partirais : ${uncap(near?.text ?? ideas[0])}`);
     const vis = contradictorOn(p, t.id, hash(last));
     if (vis && positionOf(vis.who.slug, t.id) && !used(turns, vis.text)) {
@@ -348,8 +389,8 @@ function voyage(p: Philosopher, turns: Turn[]): string {
   // Une citation attestée, une fois de temps en temps et jamais deux fois.
   const said = normalize(parts.join(" "));
   const fresh = (x: string) => !used(turns, x) && !said.includes(normalize(x).slice(0, 30));
-  const passage = passageFor(p, last, [t, ...found].filter((x) => !!x).map((x) => x!.id), (x) => !fresh(x));
-  const q = passage ?? quotesFor(p, last).find((x) => fresh(x.text));
+  const passage = passageFor(p, last, [t, ...found].filter((x) => !!x).map((x) => x!.id), (x) => !fresh(x) || (personal && !gentle(x, last)));
+  const q = passage ?? quotesFor(p, last).find((x) => fresh(x.text) && (!personal || intent === "citation"));
   const long = parts.join(" ").split(/\s+/).length > 150;
   if (passage && (!long || intent === "citation")) parts.push(`${leadIn(p, r)}\n\n${quoteBlock(passage)}`);
   else if (q && (intent === "citation" || (!long && r.next() < 0.45))) parts.push(quoteBlock(q));
@@ -632,6 +673,9 @@ function oral(p: Philosopher, turns: Turn[]): string {
 
 export function offlineDialogue(slug: string, turns: Turn[], mode: DialogueMode = "voyage"): string {
   const p = philosopherBySlug[slug];
+  // Une détresse interrompt le jeu, quel que soit le mode.
+  if (inDistress(turns[turns.length - 1]?.content ?? "")) return scene(["aube", "lumiere"]) + HELP;
+  turns = turns.map((t) => (t.role === "user" ? { ...t, content: plain(t.content) } : t));
   switch (mode) {
     case "maieutique":
       return maieutique(p, turns);
@@ -647,7 +691,9 @@ export function offlineDialogue(slug: string, turns: Turn[], mode: DialogueMode 
 }
 
 /** Le Cercle, premier tour : une réponse brève, au cœur de la pensée. */
-export function offlineCircle(slug: string, asked: string): string {
+export function offlineCircle(slug: string, raw: string): string {
+  if (inDistress(raw)) return scene(["aube", "lumiere"]) + HELP;
+  const asked = plain(raw);
   const p = philosopherBySlug[slug];
   const r = rng(`${slug}|cercle|${asked}`);
   const found = detectThemes(asked).map((x) => x.theme);
@@ -667,7 +713,9 @@ function firstTwo(text: string): string {
 }
 
 /** Le Cercle, second tour : il répond nommément à un autre. */
-export function offlineCircleReply(slug: string, asked: string, answers: { slug: string; text: string }[]): string {
+export function offlineCircleReply(slug: string, raw: string, answers: { slug: string; text: string }[]): string {
+  if (inDistress(raw)) return scene(["aube", "lumiere"]) + HELP;
+  const asked = plain(raw);
   const p = philosopherBySlug[slug];
   const r = rng(`${slug}|tour2|${asked}`);
   const others = answers.filter((a) => a.slug !== slug && philosopherBySlug[a.slug]);
@@ -718,7 +766,9 @@ function distance(a: Philosopher, b: Philosopher): number {
 }
 
 /** La carte du cercle : familles, fracture, accord inattendu, question, lectures. */
-export function offlineCircleMap(asked: string, slugs: string[]): string {
+export function offlineCircleMap(raw: string, slugs: string[]): string {
+  if (inDistress(raw)) return HELP;
+  const asked = plain(raw);
   const ps = slugs.map((s) => philosopherBySlug[s]).filter(Boolean);
   const r = rng(`carte|${asked}|${slugs.join()}`);
   const t = detectThemes(asked)[0]?.theme;

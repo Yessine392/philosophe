@@ -5,7 +5,7 @@ import glob, json, re, sys, unicodedata, urllib.parse as u
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
-from nettoyer import corps, propre
+from nettoyer import corps, sans_appareil, propre
 from oeuvres import OEUVRES
 
 src, stems_f, out = sys.argv[1:4]  # phares.py passe aussi par là
@@ -141,7 +141,8 @@ def paragraphes(slug):
             if o[1] == 'hegel' and page.endswith('(Hegel)'): continue
             # Le premier paragraphe d'une lettre à Lucilius est un sommaire du traducteur, pas une phrase de Sénèque.
             if 'Lucilius' in o[0]: brut = re.sub(r'(## LETTRE [^\n]*\n\s*\n)[^\n]+\n', r'\1\n', brut, count=1)
-            t = propre(corps(brut))
+            # L'introduction de Boèce est du traducteur, celle de Travail salarié et capital est d'Engels.
+            t = sans_appareil(propre(corps(brut)), ('INTRODUCTION',) if o[1] == 'boece' or 'Travail_salarié' in o[0] else ())
             # La préface de La Pesanteur et la Grâce est de Gustave Thibon ; le chapitre « Israël », hostile au judaïsme, est écarté.
             if 'Pesanteur' in o[0]: t = re.sub(r'(?s)### ISRAËL.*?(?=### )', '', t[t.index('### LA PESANTEUR ET'):])
             mode = o[4]; ref = ''; base = titre(o, page)
@@ -179,11 +180,15 @@ def traiter(slug):
                 if k not in vus: vus.add(k); L.append((best[1], src_, ref))
     return slug, L
 
+# Relus et écartés : phrases qui ne se comprennent pas hors de leur page.
+ECARTES = ('La faiblesse. Chaque jour', 'L’imagine qui pourra', 'Toujours serait-il que', 'On le voit assez', 'Il est vrai que, par les décrets', 'Ne sait-on pas que les plantes', 'Les liquides, comme l’air', 'Rien, diras-tu', 'Il est plus vrai de dire que dans ses', 'Ce qui te cause aujourd’hui tant', 'Si sa perfidie te fait', 'Il est vrai qu’on n’est pas d’accord', 'Chacune à son inconvénient', 'Il faut conclure de même et à plus', 'On peut en conjecturer autant')
+
 def choisir(a):
     slug, L = a
     rares = RARES
     notes = []
     for x, s, r in L:
+        if x.startswith(ECARTES) or re.search(r'répondit-elle|répondis-je|— Mais', x): continue
         if FEMMES.search(x) and slug != 'mill': continue
         n = note(x, slug)
         if n < 2: continue

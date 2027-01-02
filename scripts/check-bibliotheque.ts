@@ -2,8 +2,10 @@
  * Vérifie que la bibliothèque classe correctement des questions typiques :
  * schéma de pensée et thème attendus. npm run check:bibliotheque
  */
+import { themes as allThemes } from "../src/data/bibliotheque/themes";
 import { detectThemes, distinctThemes } from "../src/lib/offline/knowledge";
 import { detectSchema } from "../src/lib/offline/schemas";
+import { inDistress, plain } from "../src/lib/offline/familier";
 import { offlineAgora, offlineAtelier } from "../src/lib/offline/agora";
 import { offlineCircle, offlineCircleMap, offlineCircleReply, offlineDialogue, type Turn } from "../src/lib/offline/dialogue";
 import { allPassages } from "../src/lib/offline/search";
@@ -17,6 +19,26 @@ const cases: [string, string, string][] = [
   ["Tous les hommes sont-ils égaux ?", "ouverte", "egalite"],
   ["La vie a-t-elle un sens ?", "ouverte", "sens"],
   ["Je n'ai plus le temps de voir mes amis", "these|vecu", "amitie"],
+  // Le français tel qu'on l'écrit vraiment.
+  ["jsuis perdu dans ma vie", "vecu", "sens"],
+  ["c koi la liberté", "definition", "liberte"],
+  ["pk on vit", "cause", "sens"],
+  ["mes parents me comprennent pas", "vecu", "famille"],
+  ["jai peur de rater mes examens", "vecu", "peur|education"],
+  ["mon boss me saoule", "vecu", "travail"],
+  ["ma copine ma trompé", "vecu", "mensonge"],
+  ["jai pas damis", "vecu", "amitie"],
+  ["a quoi ca sert lecole", "finalite", "education"],
+  ["jarrive pas a dormir", "vecu", "reves"],
+  ["l'IA va prendre mon job", "these", "travail|technique"],
+  ["faut il toujour obéir", "devoir", "liberte|desobeissance"],
+  ["la vérité existe t elle", "existence", "verite"],
+  ["je sais pas quoi faire apres le bac", "vecu", "education"],
+  ["jen ai marre de tout", "vecu", "souffrance"],
+  ["mes potes m'ont laissé tomber", "vecu", "amitie"],
+  ["ma grand mère est malade", "vecu", "famille"],
+  ["je me compare toujours aux autres", "vecu", "jalousie"],
+  ["c quoi le bonheure", "definition", "bonheur"],
   ["Peut-on tout pardonner ?", "possibilite", "violence"],
   ["Faut-il toujours dire la vérité ?", "devoir", "verite"],
   ["Pourquoi les gens mentent-ils ?", "cause", "mensonge"],
@@ -81,9 +103,9 @@ const cases: [string, string, string][] = [
 let bad = 0;
 for (const [q, schema, theme] of cases) {
   const themes = detectThemes(q);
-  const s = detectSchema(q, distinctThemes(q).length);
+  const s = detectSchema(plain(q), distinctThemes(q).length);
   const top = themes.slice(0, 2).map((t) => t.theme.id);
-  const ok = schema.split("|").includes(s) && top.includes(theme);
+  const ok = schema.split("|").includes(s) && theme.split("|").some((x) => top.includes(x));
   if (!ok) {
     bad++;
     console.error(`✗ « ${q} » → schéma ${s} (attendu ${schema}), thèmes ${top.join(", ") || "aucun"} (attendu ${theme})`);
@@ -120,6 +142,21 @@ for (const [from, to] of [
 ]) if (fixFrench(from) !== to) {
   bad++;
   console.error(`✗ français : « ${from} » → « ${fixFrench(from)} »`);
+}
+// Un texte bien écrit ne doit jamais être retouché ; une détresse doit toujours être entendue.
+for (const x of allThemes.flatMap((t) => [...t.questions, ...t.examples, ...t.distinctions]).concat(allPassages().slice(0, 800).map((x) => x.text).filter((x) => !/(?:peut|doit) il | t on /.test(x)))) {
+  const y = plain(x).replace(/ \?$/, "");
+  if (y !== x.replace(/[’ʼ]/g, "'").replace(/\s+/g, " ").trim().replace(/ \?$/, "")) {
+    bad++;
+    console.error(`✗ texte correct retouché : « ${x} » → « ${y} »`);
+  }
+}
+for (const x of ["jveux mourir", "j'ai plus envie de vivre", "je pense au suicide", "ils seraient mieux sans moi", "je veux en finir"]) if (!inDistress(x)) { bad++; console.error(`✗ détresse non entendue : ${x}`); }
+for (const x of ["Il faut en finir avec les préjugés", "J'ai peur de la mort", "Je ne veux pas mourir", "Mon chien est mort"]) if (inDistress(x)) { bad++; console.error(`✗ détresse à tort : ${x}`); }
+// Un philosophe ne parle pas de lui à la troisième personne : ce serait la voix d'un traducteur.
+for (const x of allPassages()) {
+  const last = philosophers.find((p) => p.slug === x.slug)!.name.replace(/\s*\(.*/, "").split(" ").pop()!;
+  if (new RegExp(`(?<!\\p{L})${last}(?!\\p{L})|notre auteur|le traducteur`, "u").test(x.text)) { bad++; console.error(`✗ voix d'un éditeur : ${x.slug} → ${x.text.slice(0, 90)}`); }
 }
 let faults = 0;
 const fault = (what: string, where: string) => {

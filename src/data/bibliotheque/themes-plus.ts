@@ -120,7 +120,7 @@ export const themesPlus: Theme[] = [
   },
   {
     id: "decision", label: "la décision", poids: 1.5,
-    stems: ["decision", "decider", "decide", "hesit", "indecis", "dilemme", "regret", "regrett", "faire le bon choix", "choisir ma", "choisir mon", "choisir entre"],
+    stems: ["quoi faire", "que faire", "quitter mon", "quitter ma", "decision", "decider", "decide", "hesit", "indecis", "dilemme", "regret", "regrett", "faire le bon choix", "choisir ma", "choisir mon", "choisir entre"],
     motifs: ["vent", "brume"], concepts: ["choix", "angoisse", "responsabilite"],
     distinctions: ["bien décider et avoir de la chance", "choisir et refuser de choisir, ce qui est encore un choix"],
     examples: ["Un voyageur perdu en forêt doit marcher droit dans une direction, même incertaine : tourner en rond est pire.", "Un jeune homme hésite entre rester auprès de sa mère et rejoindre la Résistance : aucune règle ne peut décider à sa place."],

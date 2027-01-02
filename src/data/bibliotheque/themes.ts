@@ -73,7 +73,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "mort",
     label: "la mort",
-    stems: ["mort", "mourir", "meur", "mourr", "deces", "defunt", "immortel", "finitud", "eternit", "au-dela", "deuil", "tombe", "vieilli"],
+    stems: ["mort", "mourir", "meur", "mourr", "deces", "defunt", "immortel", "finitud", "eternit", "au-dela", "deuil", "la tombe", "tombeau", "vieilli"],
     motifs: ["ombres", "nuit", "mort"],
     concepts: ["mort", "ame", "ataraxie", "existence", "impermanence"],
     distinctions: [
@@ -241,7 +241,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "amitie",
     label: "l'amitié",
-    stems: ["ami", "amis", "amitie", "copain", "camarad", "fidel", "confian"],
+    stems: ["amie", "amies", "pote", "potes", "copine", "copines", "d'ami", "ami", "amis", "amitie", "copain", "camarad", "fidel", "confian"],
     motifs: ["joie", "soleil"],
     concepts: ["autrui", "vertu", "reconnaissance"],
     distinctions: [
@@ -299,7 +299,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "autrui",
     label: "autrui",
-    stems: ["autrui", "autre", "autres", "regard", "prochain", "relation", "solitud", "seul", "empath", "compassion", "pitie", "respect", "visage", "etrang"],
+    stems: ["les gens", "me compare", "autrui", "autre", "autres", "regard", "prochain", "relation", "solitud", "seul", "empath", "compassion", "pitie", "respect", "visage", "etrang"],
     motifs: ["joie", "lumiere"],
     concepts: ["autrui", "reconnaissance", "responsabilite", "attention", "ren"],
     distinctions: [
@@ -319,7 +319,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "travail",
     label: "le travail",
-    stems: ["travail", "metier", "emploi", "boulot", "salair", "argent", "riche", "pauvr", "capital", "economi", "product", "loisir", "oisiv", "paresse", "carriere", "entrepris"],
+    stems: ["boss", "patron", "chef", "collegue", "taf", "job", "bosser", "travail", "metier", "emploi", "boulot", "salair", "argent", "riche", "pauvr", "capital", "economi", "product", "loisir", "oisiv", "paresse", "carriere", "entrepris"],
     motifs: ["soleil", "feu"],
     concepts: ["travail", "alienation", "technique", "action"],
     distinctions: [
@@ -419,7 +419,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "souffrance",
     label: "la souffrance",
-    stems: ["souffr", "douleur", "triste", "tristess", "peine", "malheur", "angoiss", "anxi", "peur", "crainte", "stress", "deprim", "chagrin", "epreuve", "colere", "solitude"],
+    stems: ["marre", "ras le bol", "galere", "saoule", "soule", "a bout", "souffr", "douleur", "triste", "tristess", "peine", "malheur", "angoiss", "anxi", "peur", "crainte", "stress", "deprim", "chagrin", "epreuve", "colere", "solitude"],
     motifs: ["pluie", "brume", "ombres"],
     concepts: ["stoicisme", "ataraxie", "angoisse", "impermanence", "mal"],
     distinctions: [
@@ -439,7 +439,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "sens",
     label: "le sens de la vie",
-    stems: ["sens de la vie", "la vie a", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
+    stems: ["ma vie", "on vit", "vivons", "sens de la vie", "la vie a", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
     motifs: ["etoiles", "mer", "aube"],
     concepts: ["absurde", "existence", "nihilisme", "revolte", "choix"],
     distinctions: [
@@ -479,7 +479,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "education",
     label: "l'éducation",
-    stems: ["educat", "eleve", "ecole", "enseign", "maitre", "professeur", "apprent", "etudi", "enfant", "enfance", "culture", "lire", "lecture", "livre"],
+    stems: ["lycee", "college", "le bac", "examen", "prof", "profs", "medecine", "orientation", "parcoursup", "sert l'ecole", "educat", "eleve", "ecole", "enseign", "maitre", "professeur", "apprent", "etudi", "enfant", "enfance", "culture", "lire", "lecture", "livre"],
     motifs: ["aube", "lumiere"],
     concepts: ["maieutique", "lumieres", "tabula-rasa", "vertu"],
     distinctions: [
@@ -519,7 +519,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "femmes",
     label: "l'égalité entre les femmes et les hommes",
-    stems: ["femme", "feminis", "genre", "sexe", "sexis", "homme et femme", "patriarc", "egalite des sexes", "mere", "fille"],
+    stems: ["un homme", "etre un homme", "femme", "feminis", "genre", "sexe", "sexis", "homme et femme", "patriarc", "egalite des sexes", "mere", "fille"],
     motifs: ["aube", "lumiere"],
     concepts: ["egalite-des-sexes", "autrui", "existence"],
     distinctions: ["le sexe, donnée du corps, et le rôle social qu'on y attache", "l'égalité en droits et l'identité de situation"],

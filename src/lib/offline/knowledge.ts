@@ -1,4 +1,5 @@
 /** Ce que le mode bibliothèque sait de chaque philosophe, et comment il le retrouve. */
+import { plain } from "./familier";
 import { conceptBySlug } from "@/data/concepts";
 import { philosopherBySlug, philosophers } from "@/data/philosophers";
 import { positionsA } from "@/data/bibliotheque/positions-a";
@@ -60,7 +61,7 @@ export const callName = (p: Philosopher) => p.name.match(/\((?:le |la )?([^)]+)\
 
 /** Les thèmes d'un texte, du plus au moins probable. */
 export function detectThemes(raw: string): Detected[] {
-  const text = normalize(raw).replace(IDIOMS, " ");
+  const text = normalize(plain(raw)).replace(IDIOMS, " ");
   const ws = words(text);
   const norm = ` ${normalize(text)} `;
   const extra = /\bia\b/.test(norm) ? ["intelligence artific"] : [];
@@ -146,7 +147,7 @@ export function quotesFor(p: Philosopher, text: string): { text: string; source:
 function splitQuote(p: Philosopher, raw: string): { text: string; source: string } {
   let text = raw.trim().replace(/^«\s*|\s*»$/g, "");
   let ref = "";
-  const m = text.match(/\s*\(([^()]*(?:\d|[A-Z][a-z]+,|livre|chap|fragment|DK|cité)[^()]*)\)\s*\.?$/);
+  const m = text.match(/\s*\(([^()]*(?:\d|[A-Z][a-z]+,|livre|chap|fragment|DK|cité|formule|tradition|attribué|d'après)[^()]*)\)\s*\.?$/);
   if (m) {
     ref = m[1];
     text = text.slice(0, m.index).trim();
