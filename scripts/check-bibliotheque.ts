@@ -15,6 +15,8 @@ const cases: [string, string, string][] = [
   ["C'est quoi le bonheur ?", "definition", "bonheur"],
   ["Peut-on être heureux sans être libre ?", "relation", "bonheur"],
   ["Tous les hommes sont-ils égaux ?", "ouverte", "egalite"],
+  ["La vie a-t-elle un sens ?", "ouverte", "sens"],
+  ["Je n'ai plus le temps de voir mes amis", "these|vecu", "amitie"],
   ["Peut-on tout pardonner ?", "possibilite", "violence"],
   ["Faut-il toujours dire la vérité ?", "devoir", "verite"],
   ["Pourquoi les gens mentent-ils ?", "cause", "mensonge"],
@@ -109,6 +111,16 @@ const replies = [
   "ok",
   "???",
 ];
+for (const [from, to] of [
+  ["Il s'agit de le transformer.", "Il s'agit de le transformer."],
+  ["à force de les aimer", "à force de les aimer"],
+  ["la question de le travail", "la question du travail"],
+  ["le sens de le rire", "le sens du rire"],
+  ["face à le temps", "face au temps"],
+]) if (fixFrench(from) !== to) {
+  bad++;
+  console.error(`✗ français : « ${from} » → « ${fixFrench(from)} »`);
+}
 let faults = 0;
 const fault = (what: string, where: string) => {
   if (faults++ < 15) console.error(`✗ ${what} : ${where}`);
@@ -116,7 +128,7 @@ const fault = (what: string, where: string) => {
 const inspect = (raw: string, where: string) => {
   const out = fixFrench(raw);
   if (/undefined|NaN|\[object|\$\{/.test(out)) fault("trou dans la réponse", where);
-  if (/« »|«  »|\.\.(?!\.)|\s:\s:|\bde le\b|\n\n\n/.test(out.replace(/^>.*$/gm, "citation"))) fault("phrase mal assemblée", `${where} → ${out.match(/.{0,40}(« »|\.\.(?!\.)|\s:\s:|\bde le\b|\n\n\n).{0,40}/)?.[0]}`);
+  if (/« »|«  »|\.\.(?!\.)|\s:\s:|(?<![a-zà-ÿ])de le (?:travail|temps|mensonge|courage|désir)|\n\n\n/.test(out.replace(/^>.*$/gm, "citation"))) fault("phrase mal assemblée", `${where} → ${out.match(/.{0,40}(« »|\.\.(?!\.)|\s:\s:|(?<![a-zà-ÿ])de le (?:travail|temps|mensonge|courage|désir)|\n\n\n).{0,40}/)?.[0]}`);
   for (const m of out.matchAll(/^> « (.+) »$/gm)) if (!known(m[1])) fault("citation introuvable dans la bibliothèque", `${where} → ${m[1].slice(0, 80)}`);
   if (out.replace(/\[\[.*?\]\]/, "").trim().length < 20) fault("réponse vide", where);
   return out;
@@ -145,9 +157,13 @@ philosophers.forEach((p, i) => {
   inspect(offlineCircleMap(q, [p.slug, b.slug]), `carte/${p.slug} ${q}`);
   for (const format of ["libre", "disputatio", "interrogatoire"] as const) {
     const log: { speaker: string; text: string }[] = [];
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 8; k++) {
       const next = k % 2 ? b.slug : p.slug;
       log.push({ speaker: next, text: inspect(offlineAgora(p, b, q, log, next, format), `agora/${format}/${next}/${k} ${q}`) });
+      const said = log[k].text;
+      if (/tu dis : « (?:Je distingue|Nous risquons|Mettons|Examinons|Je poursuis)|soutient : « (?:Je (?:distingue|commence|poursuis)|Entrons|Nous risquons|Mettons|Examinons)/.test(said)) fault("formule citée comme une thèse", `agora/${format}/${k} ${q}`);
+      const body = said.split(/\n{2,}/).filter((x) => x.length > 90 && !/tu dis : «|Objection|^>/.test(x));
+      if (body.some((x) => log.slice(0, k).some((e) => e.text.includes(x)))) fault("argument répété", `agora/${format}/${next}/${k} ${q} → ${body.find((x) => log.slice(0, k).some((e) => e.text.includes(x)))?.slice(0, 110)}`);
     }
     inspect(offlineAgora(p, b, q, log, "synthese", format), `synthèse ${q}`);
   }

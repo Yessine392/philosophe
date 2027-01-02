@@ -52,8 +52,15 @@ export interface Detected {
   hits: string[];
 }
 
+/** Tournures où « temps » ne parle pas du temps (« je n'ai pas le temps », « tout le temps »). */
+const IDIOMS = /\b(?:(?:plus|pas|jamais|trop peu) (?:assez )?(?:le |de |du )?temps|tout le temps|en meme temps|de temps en temps|la plupart du temps)\b/g;
+
+/** Le nom par lequel on s'adresse à lui. */
+export const callName = (p: Philosopher) => p.name.match(/\((?:le |la )?([^)]+)\)/)?.[1] ?? p.name;
+
 /** Les thèmes d'un texte, du plus au moins probable. */
-export function detectThemes(text: string): Detected[] {
+export function detectThemes(raw: string): Detected[] {
+  const text = normalize(raw).replace(IDIOMS, " ");
   const ws = words(text);
   const norm = ` ${normalize(text)} `;
   const extra = /\bia\b/.test(norm) ? ["intelligence artific"] : [];

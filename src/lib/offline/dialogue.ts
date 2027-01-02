@@ -9,8 +9,7 @@ import { eraById } from "@/data/eras";
 import type { Theme } from "@/data/bibliotheque/themes";
 import type { DialogueMode } from "@/lib/modes";
 import type { Philosopher } from "@/lib/types";
-import {
-  theme,
+import { callName, theme,
   conceptsFor,
   contradictorOn,
   detectThemes,
@@ -30,7 +29,7 @@ import { exercices } from "@/data/bibliotheque/exercices";
 import { passagesOf, searchPassages } from "./search";
 import { coreOf, examine, formOf, greet, moveOf, related, type Move } from "./relance";
 import { detectSchema, schemas, type Schema } from "./schemas";
-import { cap, firstSentence, hash, normalize, overlap, rng, uncap, words } from "./text";
+import { cap, firstSentence, hash, normalize, overlap, rng, sentencesOf, standsAlone, thesisOf, uncap, words } from "./text";
 
 export type Turn = { role: "user" | "assistant"; content: string };
 
@@ -672,24 +671,40 @@ export function offlineCircleReply(slug: string, asked: string, answers: { slug:
   const p = philosopherBySlug[slug];
   const r = rng(`${slug}|tour2|${asked}`);
   const others = answers.filter((a) => a.slug !== slug && philosopherBySlug[a.slug]);
-  const sorted = [...others].sort((a, b) => distance(p, philosopherBySlug[b.slug]) - distance(p, philosopherBySlug[a.slug]));
-  const target = sorted[0];
+  // Chacun répond au suivant dans le cercle : personne n'est oublié, personne n'est pris à partie par tous.
+  const me = answers.findIndex((a) => a.slug === slug);
+  const target = [...answers.slice(me + 1), ...answers.slice(0, Math.max(0, me))].find((a) => others.includes(a));
   const t = detectThemes(asked)[0]?.theme;
   if (!target) return offlineCircle(slug, asked);
   const o = philosopherBySlug[target.slug];
-  const said = firstSentence(target.text.replace(/^\s*\[\[[^\]]*\]\]\s*/, "").replace(/^[^.!?…]{0,40}[.!?…]\s+/, ""), 150);
+  const body = target.text.replace(/^\s*\[\[[^\]]*\]\]\s*/, "").replace(/^>.*$/gm, "").split(/\n{2,}/)[0].replace(/^(?:Ta phrase me touche|Je l'entends à ma manière|Voici comment je la lis|Je ne l'aurais pas dite ainsi)\.\s*/, "");
+  const said = thesisOf(body, 170).replace(/[«»]/g, "").trim();
   const agree = distance(p, o) < 2;
-  const themesHere = detectThemes(asked).map((x) => x.theme.id);
-  const myPos = themesHere.map((id) => positionOf(slug, id)).filter((x): x is string => !!x);
   const firstAnswer = answers.find((a) => a.slug === slug)?.text ?? "";
-  const rest = myPos.map((x) => (x.match(/[^.!?…]+[.!?…]+/g) ?? []).slice(2).join(" ").trim()).find((x) => x && !firstAnswer.includes(x.slice(0, 40)));
-  const mine = rest || myPos.find((x) => !firstAnswer.includes(x.slice(0, 40))) || (ideasFor(p, asked).find((i) => !target.text.includes(i)) ?? p.tagline);
+  const fresh = (x: string) => !firstAnswer.includes(x.slice(0, 40));
+  const myPos = detectThemes(asked)
+    .map((x) => positionOf(slug, x.theme.id))
+    .filter((x): x is string => !!x);
+  // La suite de sa position, à partir d'une phrase qui se comprend seule ; sinon une autre position, sinon une idée liée.
+  const tails = myPos.map((x) => {
+    const list = sentencesOf(x);
+    const k = list.findIndex((y, n) => n >= 2 && y.length > 24 && standsAlone(y));
+    return k < 0 ? "" : list.slice(k, k + 2).join(" ");
+  });
+  const more = myPos.map((x) => sentencesOf(x).slice(2, 4).join(" ")).find((x) => x && fresh(x));
+  const mine =
+    tails.find((x) => x && fresh(x)) ??
+    myPos.filter(fresh).map(firstTwo)[0] ??
+    (more && `J'ai commencé à le dire, et je poursuis. ${more}`) ??
+    (myPos.length ? undefined : positionsNear(p, asked).map((x) => firstTwo(x.text)).find(fresh)) ??
+    `Je reviens toujours à ceci : ${uncap(ideasFor(p, asked).find(fresh) ?? p.tagline)}`;
+  const name = callName(o);
   const parts = [
-    `${o.name}, tu dis : « ${said.replace(/^«\s*|\s*»$/g, "")} »`,
+    `${name}, tu dis : « ${said} »`,
     agree
-      ? `Je t'accorde l'essentiel, mais je ne m'arrête pas là : ${uncap(mine)}`
-      : `Je ne te suis pas. ${r.pick(["Tu pars d'un présupposé que je refuse", "Nous ne regardons pas le même monde", "Ta réponse est belle, mais elle oublie l'essentiel"])} : ${uncap(mine)}`,
-    `${o.name}, ${uncap(t ? r.pick(t.questions) : "que réponds-tu à cela ?")}`,
+      ? `${r.pick(["Je t'accorde l'essentiel, mais je ne m'arrête pas là.", "Nous sommes proches, et c'est pourquoi la nuance compte."])} ${mine}`
+      : `${r.pick(["Je ne pars pas du même endroit.", "Je vois la chose autrement.", "Ta réponse est belle, mais elle laisse quelque chose de côté."])} ${mine}`,
+    `${name}, ${uncap(t ? r.pick(t.questions) : "que réponds-tu à cela ?")}`,
   ];
   return scene(t?.motifs.slice(0, 2) ?? ["vent"]) + parts.join("\n\n");
 }
@@ -726,10 +741,15 @@ export function offlineCircleMap(asked: string, slugs: string[]): string {
     for (const b of ps)
       if (!near && a !== b && a.tradition !== b.tradition && a.concepts.some((c) => b.concepts.includes(c))) near = [a, b];
   const sc = schemas[detectSchema(asked, detectThemes(asked).length >= 2 ? 2 : 1)];
+  const exam = asked.includes("?") ? undefined : examine(formOf(asked, t?.stems))[0];
+  const line = (p: Philosopher) => {
+    const pos = detectThemes(asked).map((x) => positionOf(p.slug, x.theme.id)).find(Boolean);
+    return pos ? thesisOf(pos, 220) : p.tagline;
+  };
   const lines = [
-    sc.lens ? `**La forme de ta phrase** : c'est ${sc.label}. ${firstSentence(sc.lens, 240)}` : "",
+    exam ? `**La forme de ta phrase** : ${uncap(exam.remark)} ${exam.question}` : sc.lens ? `**La forme de ta phrase** : c'est ${sc.label}. ${firstSentence(sc.lens, 240)}` : "",
     `**Les familles de réponses**\n${families}`,
-    far ? `**La ligne de fracture** : entre ${far[0].name} et ${far[1].name}. ${far[0].name} part de ceci : ${uncap(far[0].tagline)} ${far[1].name}, de cela : ${uncap(far[1].tagline)} Ils ne posent pas la même question, parce qu'ils ne partent ni de la même époque ni des mêmes présupposés.` : "",
+    far ? `**La ligne de fracture** : entre ${callName(far[0])} et ${callName(far[1])}.\n- ${callName(far[0])} : ${uncap(line(far[0]))}\n- ${callName(far[1])} : ${uncap(line(far[1]))}` : "",
     near ? `**Un accord inattendu** : ${near[0].name} et ${near[1].name}, que tout sépare, se retrouvent sur la notion de **${conceptBySlug[near[0].concepts.find((c) => near![1].concepts.includes(c))!]?.name ?? "l'essentiel"}**.` : "",
     `**Ta question** : ${t ? r.pick(t.questions) : "après les avoir entendus, que changerais-tu à ta phrase ?"} Reprends ta phrase de départ et réécris-la à la lumière de ce que tu viens d'entendre.`,
     `**Trois lectures**\n${ps.slice(0, 3).map((p) => `- ${p.name} : *${p.works[0]}*`).join("\n")}`,

@@ -88,6 +88,7 @@ export const positionsF: Record<string, Record<string, string>> = {
     confucius: "La bienveillance consiste à aimer les hommes. Elle commence près de toi, envers tes parents et tes frères, puis elle s'étend. Celui qui n'aime pas ses proches et prétend aimer l'humanité a pris le chemin à l'envers.",
   },
   amitie: {
+    marx: "Un individu n'est rien tout seul : ce que je suis, je le suis avec d'autres. Quand des ouvriers se réunissent, c'est d'abord pour lutter ; mais bientôt ils se réunissent aussi pour la société elle-même, pour parler, manger et fumer ensemble. La fraternité n'est plus alors une phrase vide.",
     socrate: "J'ai toujours désiré un bon ami plus que le meilleur cheval ou tout l'or de Darius. Mais comment s'en faire un ? Il n'y a pas de meilleur moyen que de devenir soi-même tel qu'on mérite d'être aimé.",
     platon: "Entre amis tout est commun, et d'abord la recherche du vrai. On ne devient pas ami du semblable parce qu'il nous ressemble, ni du contraire parce qu'il nous manque : peut-être l'est-on de celui avec qui l'on tend vers le même bien.",
     epictete: "Veux-tu savoir si deux hommes sont amis ? Ne demande pas s'ils ont grandi ensemble, mais où ils placent leur bien. S'ils le mettent dans l'argent ou le pouvoir, un morceau de terre suffira à les séparer. S'ils le mettent dans la droiture, sois tranquille.",
@@ -362,5 +363,11 @@ export const positionsF: Record<string, Record<string, string>> = {
     arendt: "Nous ne naissons pas égaux : nous le devenons en tant que membres d'un groupe, parce que nous décidons de nous garantir des droits égaux. C'est une œuvre humaine, donc fragile. Celui qui perd toute communauté perd d'abord le droit d'avoir des droits.",
     bouddha: "On n'est pas noble par la naissance, mais par ses actes. Les fleuves perdent leur nom quand ils atteignent la mer : de même ceux qui suivent la voie, de quelque caste qu'ils viennent.",
     confucius: "Par nature, les hommes sont proches ; c'est l'usage qui les éloigne. J'enseigne à tous, sans distinction de rang, et je n'ai jamais refusé celui qui venait avec un simple présent de viande séchée.",
+  },
+  technique: {
+    "lao-tseu": "J'imagine un petit pays où l'on aurait des outils de toutes sortes et où l'on ne se presserait pas de s'en servir, des bateaux et des chars où personne n'aurait besoin de monter. Ce n'est pas l'outil qui trouble l'homme, c'est de ne plus savoir s'arrêter. Demande-toi si la machine te sert, ou si tu cours derrière elle.",
+  },
+  mensonge: {
+    bouddha: "Mentir, même pour rire, c'est vider peu à peu le vase où l'on garde sa parole. Celui qui ment sans honte, il n'est pas de mal qu'il ne puisse faire. Mais avant de dire une vérité, demande-toi aussi si elle est utile, et si le moment est venu.",
   },
 };

@@ -439,7 +439,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "sens",
     label: "le sens de la vie",
-    stems: ["sens de la vie", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
+    stems: ["sens de la vie", "la vie a", "sens a", "absurd", "existenc", "existentiel", "vivre", "vie", "but", "neant", "nihil", "vide", "inutil", "destin", "vocation"],
     motifs: ["etoiles", "mer", "aube"],
     concepts: ["absurde", "existence", "nihilisme", "revolte", "choix"],
     distinctions: [
