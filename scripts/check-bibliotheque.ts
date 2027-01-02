@@ -14,6 +14,7 @@ const cases: [string, string, string][] = [
   ["Qu'est-ce que la justice ?", "definition", "justice"],
   ["C'est quoi le bonheur ?", "definition", "bonheur"],
   ["Peut-on être heureux sans être libre ?", "relation", "bonheur"],
+  ["Tous les hommes sont-ils égaux ?", "ouverte", "egalite"],
   ["Peut-on tout pardonner ?", "possibilite", "violence"],
   ["Faut-il toujours dire la vérité ?", "devoir", "verite"],
   ["Pourquoi les gens mentent-ils ?", "cause", "mensonge"],

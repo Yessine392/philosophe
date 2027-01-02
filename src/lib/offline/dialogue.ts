@@ -399,32 +399,17 @@ function maieutique(p: Philosopher, turns: Turn[]): string {
   const n = users.length;
   const r = rng(`${p.slug}|m|${n}|${last}`);
   const t = themeOfConversation(turns, /\b(sais pas|aucune idee)\b/.test(normalize(last)));
-  const ws = words(last);
-  const key = ws.filter((w) => w.length > 5).sort((a, b) => b.length - a.length)[0];
-  const keyWord = key ? last.split(/[\s,.;:!?«»"]+/).find((w) => normalize(w).trim() === key) ?? key : undefined;
-
   if (intentOf(last) === "detresse") return voyage(p, turns);
 
-  if (n > 1 && n % 4 === 0) {
-    const said = users.slice(-4, -1).map((u) => `« ${echo(u.content, 90)} »`);
+  if (n > 1 && n % 4 === 0 && users.slice(-4, -1).filter((u) => moveOf(u.content) !== "ignorance").length > 1) {
+    const said = users.slice(-4, -1).filter((u) => moveOf(u.content) !== "ignorance").map((u) => `« ${echo(u.content, 90)} »`);
     return (
       scene(["aube", "lumiere"]) +
       `Arrêtons-nous un instant et regarde le chemin parcouru, car c'est toi qui l'as fait. Tu as d'abord dit ${said[0]}, puis ${said.slice(1).join(", puis ")}. Et maintenant : « ${echo(last, 90)} ».\n\nTu vois que ta pensée a bougé. Qu'est-ce qui, dans ce que tu dis maintenant, contredit ce que tu disais au début ?`
     );
   }
 
-  const generalization = /\b(toujours|jamais|tous|toutes|tout le monde|personne|rien|aucun|chacun)\b/.test(normalize(last));
-  const nature = /\b(natur\w*|normal\w*)\b/.test(normalize(last));
-  const opinion = /\b(je pense|je crois|a mon avis|pour moi|selon moi)\b/.test(normalize(last));
-  const kinds = [
-    keyWord ? `Que veux-tu dire exactement par « ${keyWord} » ? Donne-m'en une définition qui ne contienne pas le mot lui-même.` : `Que veux-tu dire exactement ? Dis-le autrement, en d'autres mots.`,
-    `Peux-tu me donner un exemple, un seul, tiré de ta propre vie ?`,
-    `Et peux-tu imaginer un cas où ce que tu dis serait faux ?`,
-    `Si ce que tu dis est vrai, qu'est-ce qui en découle ? Accepterais-tu cette conséquence ?`,
-    `Qu'est-ce que ta phrase suppose sans le dire ? Quelle idée faut-il déjà admettre pour la prononcer ?`,
-    ...(t ? [t.questions[n % t.questions.length]] : []),
-  ];
-  let question = kinds[(n - 1) % kinds.length];
+  const asked = (q: string) => turns.some((x) => x.role === "assistant" && x.content.includes(q));
   const dunno = /\b(je ne sais pas|aucune idee|sais pas|je sais pas)\b/.test(normalize(last));
   if (dunno) {
     const before = users[n - 2]?.content;
@@ -433,19 +418,34 @@ function maieutique(p: Philosopher, turns: Turn[]): string {
       `Voilà une parole précieuse : savoir qu'on ne sait pas, c'est déjà commencer à chercher.${before ? ` Reprenons plus simplement ce que tu disais : « ${echo(before, 100)} ».` : ""}\n\n**${t ? t.questions[n % t.questions.length] : "Par quel mot commencerais-tu, si tu devais tout reprendre depuis le début ?"}**`
     );
   }
-  const askedGeneral = turns.some((x) => x.role === "assistant" && x.content.includes("Vraiment sans exception"));
-  if (generalization && !askedGeneral) question = `Tu dis « toujours », « tous » ou « jamais ». Vraiment sans exception ? Cherche un seul contre-exemple.`;
-  else if (nature && n % 3 === 0) question = `Tu parles de ce qui est naturel ou normal. Ce qui est naturel est-il pour autant bon ? Comment le sais-tu ?`;
-  else if (opinion && n === 1) question = `Tu dis que c'est ton avis. Mais un avis peut-il être vrai ou faux ? Qu'est-ce qui te ferait changer d'avis ?`;
 
-  const intro = r.pick([
-    `Tu dis : « ${echo(last, 110)} ».`,
-    `Je t'ai bien entendu : « ${echo(last, 110)} ».`,
-    `« ${echo(last, 110)} » : je ne sais pas si c'est vrai, et toi non plus peut-être.`,
-    `Bien. Tu avances : « ${echo(last, 110)} ».`,
-  ]);
-  return scene(t?.motifs.slice(0, 1) ?? ["lumiere"]) + `${intro}\n\n**${question}**`;
+  const core = coreOf(last) || last;
+  const isQuestion = moveOf(last) === "question";
+  const exam = r.shuffle(examine(formOf(last, t?.stems))).find((x) => !asked(x.question));
+  // Une question de l'élève ne s'examine pas comme une thèse : on lui demande d'abord ce qu'elle suppose.
+  const own = [
+    `Avant de chercher la réponse : qu'est-ce que ta question suppose déjà, sans le dire ?`,
+    `Que répondrais-tu toi-même, si tu devais parier maintenant ? Une réponse maladroite nous suffira.`,
+  ];
+  const general = [
+    `Peux-tu me donner un exemple, un seul, tiré de ta propre vie ?`,
+    `Et peux-tu imaginer un cas où ce que tu dis serait faux ?`,
+    `Si ce que tu dis est vrai, qu'est-ce qui en découle ? Accepterais-tu cette conséquence ?`,
+    ...(t?.questions ?? []),
+  ];
+  // Un tour sur trois, on sort de la phrase pour revenir au cas vécu ou au fond du sujet.
+  const broad = general.find((x) => !asked(x));
+  const e = echo(core, 110);
+  const intro = r.pick([`Tu dis : « ${e} ».`, `Je t'ai bien entendu : « ${e} ».`, `« ${e} » : je ne sais pas si c'est vrai, et toi non plus peut-être.`, `Bien. Tu avances : « ${e} ».`]);
+  let body: string;
+  const mine = own.find((x) => !asked(x));
+  if (isQuestion && mine) body = `Tu demandes : « ${e.replace(/\s*\?+$/, "")} ? »\n\n**${mine}**`;
+  else if (!isQuestion && exam && (n % 3 !== 0 || !broad)) body = `${exam.remark}\n\n**${exam.question}**`;
+  else body = `${isQuestion ? `Tu demandes : « ${e.replace(/\s*\?+$/, "")} ? »` : intro}\n\n**${broad ?? general[n % general.length]}**`;
+  return scene(t?.motifs.slice(0, 1) ?? ["lumiere"]) + body;
 }
+
+const reasonsIn = (nl: string) => /\b(parce que|parce qu'|car|puisque|donc|en effet|par exemple|ainsi|c'est pourquoi)/.test(nl);
 
 /** Contradiction : il reformule ta thèse, l'attaque, et te lance un défi. */
 function contradiction(p: Philosopher, turns: Turn[]): string {
@@ -458,38 +458,68 @@ function contradiction(p: Philosopher, turns: Turn[]): string {
   const nl = normalize(last);
   if (intentOf(last) === "detresse") return voyage(p, turns);
 
+  // « Non, je maintiens » n'apporte rien de neuf ; toute autre phrase est examinée pour elle-même.
+  const fresh = words(last).filter((w) => !/^(non|oui|maintien|maintenir|persist|repet|accord|faux|tort|raison)/.test(w) && !words(thesis).includes(w));
+  const insists = n > 1 && !reasonsIn(nl) && !fresh.length;
+
   const parts: string[] = [];
   if (n === 1) parts.push(`Ta thèse, si je la comprends bien : « ${echo(thesis, 160)} ». C'est elle que j'attaque.`);
   else {
-    const reasons = /\b(parce que|car|puisque|donc|en effet|par exemple|ainsi|c'est pourquoi)\b/.test(nl);
     parts.push(
-      reasons
-        ? r.pick([`Tu donnes enfin une raison, et je la prends au sérieux : « ${echo(last, 110)} ». Mais elle ne suffit pas encore.`, `Voilà un argument. Je le reconnais, et il m'oblige à préciser mon objection.`])
-        : `Tu répètes ta thèse, mais tu ne la défends pas. Une affirmation n'est pas un argument.`,
+      reasonsIn(nl)
+        ? r.pick([`Tu donnes enfin une raison, et je la prends au sérieux : « ${echo(last, 110)} ». Mais elle ne suffit pas encore.`, `Voilà un argument : « ${echo(last, 110)} ». Je le reconnais, et il m'oblige à préciser mon objection.`])
+        : insists
+          ? r.pick([`Tu répètes ta thèse, mais tu ne la défends pas. Une affirmation n'est pas un argument.`, `Tu tiens bon, et je respecte cela. Mais tenir bon n'est pas encore prouver.`])
+          : r.pick([`Tu avances autre chose : « ${echo(last, 110)} ». Voyons si cela sauve ta thèse de départ, « ${echo(thesis, 90)} ».`, `« ${echo(last, 110)} » : c'est une nouvelle affirmation, et elle doit être défendue à son tour.`]),
     );
   }
 
   const flaws: string[] = [];
-  if (/\b(toujours|jamais|tous|toutes|tout le monde|personne|aucun)\b/.test(nl)) flaws.push("une **généralisation** : un seul contre-exemple suffit à la ruiner");
+  const target = insists ? thesis : last;
+  const form = formOf(target, t?.stems);
+  // D'abord ce que la forme même de la phrase laisse voir, puis les sophismes reconnaissables.
   if (/\b(natur\w*|normal\w*)\b/.test(nl)) flaws.push("un **appel à la nature** : que quelque chose soit naturel ne prouve pas qu'il soit bon");
-  if (/\b(tout le monde|la plupart|on dit|les gens)\b/.test(nl)) flaws.push("un **appel au nombre** : une opinion partagée n'est pas pour autant vraie");
+  if (/\b(tout le monde (?:le )?(?:sait|dit|pense|fait)|la plupart|on dit|les gens (?:disent|pensent))\b/.test(nl)) flaws.push("un **appel au nombre** : une opinion partagée n'est pas pour autant vraie");
   if (/\b(scientifique|prouve|la science)\b/.test(nl)) flaws.push("un **appel à l'autorité** : dis-moi quelle preuve, et ce qu'elle prouve exactement");
-  if (/\b(si on|si l'on|alors bientot|finira par)\b/.test(nl)) flaws.push("une **pente glissante** : chaque étape de ta chaîne doit être prouvée");
-  if (!flaws.length) {
-    const key = words(last).filter((w) => w.length > 5)[0];
-    flaws.push(key ? `un **terme flou** : tu n'as pas défini « ${key} », et tout ton raisonnement en dépend` : "un **saut** : tu passes de ce que tu constates à ce que tu affirmes sans dire pourquoi");
+  if (/\b(alors bientot|finira par)\b/.test(nl)) flaws.push("une **pente glissante** : chaque étape de ta chaîne doit être prouvée");
+  switch (form.kind) {
+    case "universel":
+      flaws.push(`une **généralisation** : tu écris « ${form.word} », et un seul contre-exemple suffit à la ruiner`);
+      break;
+    case "definition":
+      flaws.push(`une **définition trop rapide** : tu égales « ${form.a} » et « ${form.b} », comme si l'un n'allait jamais sans l'autre`);
+      break;
+    case "raison":
+      flaws.push(form.claim ? `un **saut** : même si « ${form.reason} » est vrai, il ne s'ensuit pas encore que « ${form.claim} »` : `une **raison sans appui** : « ${form.reason} » demande elle-même à être prouvé`);
+      break;
+    case "condition":
+      flaws.push(`un **lien non prouvé** : rien ne montre encore que « ${form.if} » entraîne « ${form.then} »`);
+      break;
+    case "opposition":
+      flaws.push(`une **tension non résolue** : tu affirmes « ${form.a} » et aussitôt « ${form.b} », sans dire lequel l'emporte`);
+      break;
+    case "norme":
+      flaws.push(`une **règle sans fondement** : tu dis « ${form.word} », mais pas au nom de quoi`);
+      break;
+    default:
+      flaws.push(form.word ? `un **terme flou** : tu n'as pas défini « ${form.word} », et tout ton raisonnement en dépend` : "un **saut** : tu passes de ce que tu constates à ce que tu affirmes sans dire pourquoi");
   }
 
   const pos = t ? positionOf(p.slug, t.id) : undefined;
-  const ideas = ideasFor(p, last).filter((i) => !used(turns, i));
+  const ideas = ideasFor(p, last).filter((i) => !used(turns, i) && related(target, i));
   if (pos && !used(turns, pos)) parts.push(`Voici ce que ma pensée t'oppose. ${pos}`);
   else if (ideas[0]) parts.push(`Voici ce que ma pensée t'oppose : ${uncap(ideas[0])}`);
   else {
     const vis = contradictorOn(p, t?.id, n);
     if (vis && !used(turns, vis.text)) parts.push(`Je vais même appeler un renfort. ${vis.who.name} t'objecterait, en substance : ${uncap(firstSentence(vis.text, 240))}`);
   }
-  parts.push(`La faille principale de ce que tu viens d'écrire : ${flaws[0]}.`);
-  const challenge = t ? r.pick(t.questions) : `Si ta thèse est vraie, comment expliques-tu ce que je viens de dire ?`;
+  const flaw = flaws.find((f) => !used(turns, f));
+  if (flaw) parts.push(`${target === last ? "La faille principale de ce que tu viens d'écrire" : "La faille de ta thèse"} : ${flaw}.`);
+  else parts.push(`La faille que je t'ai montrée est toujours ouverte : tu n'y as pas répondu.`);
+  const challenge =
+    r.shuffle(examine(form).map((x) => x.question)).find((x) => !used(turns, x)) ??
+    (t ? r.shuffle(t.questions).find((x) => !used(turns, x)) : undefined) ??
+    `Si ta thèse est vraie, comment expliques-tu ce que je viens de dire ?`;
   parts.push(`**Réponds à cette objection : ${challenge}**`);
   return scene(["tempete", ...(t?.motifs.slice(0, 1) ?? ["feu"])]) + parts.join("\n\n");
 }

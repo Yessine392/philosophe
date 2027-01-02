@@ -82,6 +82,9 @@ export function formOf(text: string, favour: string[] = []): Form {
   return { kind: "simple", word: keyWord(s, favour) };
 }
 
+/** Le mot prudent qui correspond à chaque mot absolu. */
+const SOFTER: Record<string, string> = { toujours: "souvent", jamais: "rarement", personne: "peu de gens", rien: "peu de choses", aucun: "peu de", aucune: "peu de" };
+
 const q = (s: string) => `« ${s} »`;
 
 /** L'examen de la phrase : une remarque et une question, tirées de sa forme. Plusieurs variantes, pour ne pas se répéter. */
@@ -102,18 +105,18 @@ export function examine(f: Form): { remark: string; question: string }[] {
       ];
     case "condition":
       return [
-        { remark: `Tu lies deux choses : si ${q(f.if)}, alors ${q(f.then)}. Le lien est plus important que les deux bouts.`, question: `Et si la condition n'était pas remplie, la suite pourrait-elle arriver quand même ?` },
-        { remark: `Tout dépend, chez toi, de cette condition : ${q(f.if)}.`, question: `Est-elle suffisante, ou seulement nécessaire ?` },
+        { remark: `Tu lies deux choses : si ${q(f.if)}, alors ${q(f.then)}. Le lien est plus important que les deux bouts.`, question: `Et sans cette condition, ${q(f.if)}, la suite pourrait-elle arriver quand même ?` },
+        { remark: `Tout dépend, chez toi, de cette condition : ${q(f.if)}.`, question: `Cette condition, ${q(f.if)}, est-elle suffisante, ou seulement nécessaire ?` },
       ];
     case "opposition":
       return [
         { remark: `Tu tiens toi-même les deux bouts : d'un côté ${q(f.a)}, de l'autre ${q(f.b)}. C'est exactement ce qu'on appelle un problème.`, question: `Si tu devais sacrifier l'un des deux, lequel garderais-tu, et au nom de quoi ?` },
-        { remark: `Ton « mais » est le mot le plus intéressant de ta phrase : il sépare ${q(f.a)} et ${q(f.b)}.`, question: `Sont-ils vraiment contraires, ou vrais à des moments différents ?` },
+        { remark: `Ton « mais » est le mot le plus intéressant de ta phrase : il sépare ${q(f.a)} et ${q(f.b)}.`, question: `${q(f.a)} et ${q(f.b)} : est-ce vraiment contraire, ou vrai à des moments différents ?` },
       ];
     case "universel":
       return [
-        { remark: `Tu écris ${q(f.word)}. C'est un mot qui ne laisse aucune porte ouverte : un seul contre-exemple le renverse.`, question: `Cherche-le : connais-tu un cas, un seul, où ce ne serait pas vrai ?` },
-        { remark: `Avec ${q(f.word)}, tu passes de ce que tu as vu à ce que tu ne peux pas avoir vu.`, question: `Que deviendrait ta phrase si tu remplaçais ${q(f.word)} par « souvent » ? Perdrait-elle quelque chose d'essentiel ?` },
+        { remark: `Tu écris ${q(f.word)}. C'est un mot qui ne laisse aucune porte ouverte : un seul contre-exemple le renverse.`, question: `Connais-tu un cas, un seul, où ce ne serait pas vrai ?` },
+        { remark: `Avec ${q(f.word)}, tu passes de ce que tu as vu à ce que tu ne peux pas avoir vu.`, question: `Que deviendrait ta phrase si tu remplaçais ${q(f.word)} par ${q(SOFTER[f.word] ?? "la plupart")} ? Perdrait-elle quelque chose d'essentiel ?` },
       ];
     case "norme":
       return [

@@ -331,3 +331,40 @@ locke|education|ame papier
 voltaire|punition|pendu
 voltaire|bonheur|bonheur mot
 epictete|hasard|acteur piece
+heraclite|changement temps|entrons sommes memes fleuves
+heraclite|verite|entendant comprendre sourds
+heraclite|esperance|espere trouvera inespere
+heraclite|connaissance|or retournent terre peu
+heraclite|guerre|guerre mere reine
+heraclite|temps|temps enfant joue
+heraclite|soi|trouver limites ame route
+heraclite|changement|monte descend meme
+heraclite|beaute|harmonie invisible manifeste
+heraclite|violence|oppose coopere harmonie
+heraclite|univers|monde dieux hommes feu vivant
+heraclite|connaissance|etendue connaissances enseigne esprit
+heraclite|politique justice|peuple defendre loi muraille
+heraclite|bonheur|felicite plaisirs boeufs
+heraclite|mort|attend hommes morts esperance
+heraclite|argent|ane chardons or
+simone-weil|autrui|attention rare generosite
+simone-weil|volonte education|attention suspendre pensee disponible
+simone-weil|culture politique|enracinement besoin important meconnu
+simone-weil|morale justice|obligation prime droit
+simone-weil|verite|besoin de verite sacre
+simone-weil|liberte|liberte rapport pensee action
+simone-weil|souffrance|malheur specifique irreductible
+simone-weil|amitie|amitie miracle distance
+simone-weil|morale|mouvements naturels ame pesanteur
+simone-weil|imagination mal|mal imaginaire romantique
+simone-weil|amour|aimer croire existence etres
+simone-weil|violence|force chose cadavre
+simone-weil|travail|travail physique mort
+simone-weil|egalite|egalite besoin reconnaissance
+simone-weil|autrui|quel est ton tourment
+simone-weil|solitude|solitude preserver
+simone-weil|travail|ouvriers machines pensee
+simone-weil|beaute|beaute fruit regarder
+simone-weil|vengeance|vengeance equilibre
+simone-weil|mensonge|accepter vide mensonge
+simone-weil|dieu|athe purification

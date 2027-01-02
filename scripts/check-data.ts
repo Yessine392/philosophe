@@ -9,6 +9,7 @@ import { positionsB } from "../src/data/bibliotheque/positions-b";
 import { positionsC } from "../src/data/bibliotheque/positions-c";
 import { positionsD } from "../src/data/bibliotheque/positions-d";
 import { positionsE } from "../src/data/bibliotheque/positions-e";
+import { positionsF } from "../src/data/bibliotheque/positions-f";
 import passages from "../src/data/bibliotheque/passages.json";
 import { themes } from "../src/data/bibliotheque/themes";
 let bad = 0;
@@ -38,7 +39,7 @@ for (const q of argumentQuestions) if (q.answer >= q.options.length) err(`argume
 // Bibliothèque (mode sans IA)
 let nPositions = 0;
 const perPhilo = new Map<string, number>();
-for (const [t, bySlug] of [positionsA, positionsB, positionsC, positionsD, positionsE].flatMap((b) => Object.entries(b))) {
+for (const [t, bySlug] of [positionsA, positionsB, positionsC, positionsD, positionsE, positionsF].flatMap((b) => Object.entries(b))) {
   if (!themes.some((x) => x.id === t)) err(`bibliothèque → thème inconnu ${t}`);
   for (const [s, text] of Object.entries(bySlug)) {
     if (!philosopherBySlug[s]) err(`bibliothèque ${t} → philo ${s}`);

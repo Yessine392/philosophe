@@ -6,13 +6,14 @@ import { positionsB } from "@/data/bibliotheque/positions-b";
 import { positionsC } from "@/data/bibliotheque/positions-c";
 import { positionsD } from "@/data/bibliotheque/positions-d";
 import { positionsE } from "@/data/bibliotheque/positions-e";
+import { positionsF } from "@/data/bibliotheque/positions-f";
 import { themeById, themes, type Theme } from "@/data/bibliotheque/themes";
 import { visAVis } from "@/data/bibliotheque/vis-a-vis";
 import type { Concept, Philosopher } from "@/lib/types";
 import { Index, fittingPassage, type Passage } from "./search";
 import { normalize, overlap, words } from "./text";
 
-const positions: Record<string, Record<string, string>> = mergePositions(positionsA, positionsB, positionsC, positionsD, positionsE);
+const positions: Record<string, Record<string, string>> = mergePositions(positionsA, positionsB, positionsC, positionsD, positionsE, positionsF);
 
 function mergePositions(...all: Record<string, Record<string, string>>[]) {
   const out: Record<string, Record<string, string>> = {};

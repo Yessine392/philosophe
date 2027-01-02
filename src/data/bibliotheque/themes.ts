@@ -673,7 +673,7 @@ const themesGeneraux: Theme[] = [
   {
     id: "egalite",
     label: "l'égalité et la domination",
-    stems: ["egalit", "inegal", "racis", "discrimin", "esclavag", "domina", "oppress", "colonis", "privileg", "classe sociale", "pauvret", "exclu", "minorit", "dignit", "droits de l'homme"],
+    stems: ["egalit", "egaux", "inegal", "inegaux", "racis", "discrimin", "esclavag", "domina", "oppress", "colonis", "privileg", "classe sociale", "pauvret", "exclu", "minorit", "dignit", "droits de l'homme"],
     motifs: ["feu", "aube"],
     concepts: ["egalite-des-sexes", "reconnaissance", "alienation", "justice"],
     distinctions: [
